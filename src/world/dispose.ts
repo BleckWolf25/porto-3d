@@ -18,10 +18,10 @@
 import * as THREE from 'three';
 
 // ---------- HELPER FUNCTIONS
-
 function disposeMaterial(mat: THREE.Material, disposedTextures: Set<THREE.Texture>): void {
   const std = mat as unknown as Record<string, unknown>;
-  for (const key of ['map', 'bumpMap', 'roughnessMap', 'normalMap']) {
+  // Added emissiveMap and aoMap to dispose of all texture slots
+  for (const key of ['map', 'bumpMap', 'roughnessMap', 'normalMap', 'emissiveMap', 'aoMap']) {
     const val = std[key];
     if (val instanceof THREE.Texture && !disposedTextures.has(val)) {
       disposedTextures.add(val);
@@ -32,7 +32,6 @@ function disposeMaterial(mat: THREE.Material, disposedTextures: Set<THREE.Textur
 }
 
 // ---------- PUBLIC API / EXPORTS
-
 export function disposeObject3D(root: THREE.Object3D | null | undefined): void {
   if (!root) return;
   const disposedGeoms = new Set<THREE.BufferGeometry>();

@@ -22,6 +22,7 @@ import type { NormalizedOsmChunk } from './types.ts';
 
 const OSM_DB_NAME = 'porto-3d-osm-v4';
 const OSM_STORE = 'chunks';
+const CACHE_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 // ---------- PUBLIC API / EXPORTS
 
@@ -51,7 +52,23 @@ export async function readCachedChunk(
     try {
       const tx = db.transaction(OSM_STORE, 'readonly');
       const req = tx.objectStore(OSM_STORE).get(id);
-      req.onsuccess = () => resolve((req.result as NormalizedOsmChunk | undefined) ?? null);
+      req.onsuccess = () => {
+        const result = req.result as (NormalizedOsmChunk & { timestamp?: number } | undefined);
+        if (!result) {
+          resolve(null);
+          return;
+        }
+
+        // Check if cache has expired
+        if (result.timestamp && Date.now() - result.timestamp > CACHE_EXPIRY_MS) {
+          // Remove expired entry
+          writeCachedChunk(db, id, result).catch(() => {});
+          resolve(null);
+          return;
+        }
+
+        resolve((result as NormalizedOsmChunk | undefined) ?? null);
+      };
       req.onerror = () => resolve(null);
     } catch {
       resolve(null);
@@ -67,8 +84,14 @@ export async function writeCachedChunk(
   if (!db) return;
   return new Promise((resolve) => {
     try {
+      // Add timestamp to the data
+      const dataWithTimestamp = {
+        ...data,
+        timestamp: Date.now()
+      };
+
       const tx = db.transaction(OSM_STORE, 'readwrite');
-      tx.objectStore(OSM_STORE).put(data, id);
+      tx.objectStore(OSM_STORE).put(dataWithTimestamp, id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     } catch {
