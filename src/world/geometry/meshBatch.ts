@@ -1,0 +1,331 @@
+/**
+ * @file meshBatch.ts
+ *
+ * @version 1.0.0
+ * @author BleckWolf25
+ * @license MIT
+ *
+ * @summary Indexed/non-indexed triangle and terrain-conformed ribbon geometry batch accumulators.
+ *
+ * @description
+ * Collects per-chunk and city-wide merged building triangles (with solid or per-vertex gradient
+ * colors), sloped terrain-conformed road/rail ribbons with true slope normals and cross-slope
+ * embankment skirts, and retaining wall segments into GPU-ready THREE.BufferGeometry instances.
+ *
+ * @since 09/12/2026
+ * @updated 09/12/2026
+ */
+// ---------- IMPORTS
+import * as THREE from 'three';
+
+// ---------- TYPES
+
+export interface Point3D {
+  x: number;
+  y: number;
+  z: number;
+}
+
+// ---------- PUBLIC API / EXPORTS
+
+export class BatchArrays {
+  public pos: number[] = [];
+  public norm: number[] = [];
+  public uv: number[] = [];
+  public col: number[] = [];
+
+  public pushTri(
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+    cx: number,
+    cy: number,
+    cz: number,
+    u0: number,
+    v0: number,
+    u1: number,
+    v1: number,
+    u2: number,
+    v2: number,
+    color: THREE.Color
+  ): void {
+    this.pushTriVertColors(
+      ax,
+      ay,
+      az,
+      bx,
+      by,
+      bz,
+      cx,
+      cy,
+      cz,
+      u0,
+      v0,
+      u1,
+      v1,
+      u2,
+      v2,
+      color,
+      color,
+      color
+    );
+  }
+
+  public pushTriVertColors(
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+    cx: number,
+    cy: number,
+    cz: number,
+    u0: number,
+    v0: number,
+    u1: number,
+    v1: number,
+    u2: number,
+    v2: number,
+    cA: THREE.Color,
+    cB: THREE.Color,
+    cC: THREE.Color
+  ): void {
+    const ux = bx - ax;
+    const uy = by - ay;
+    const uz = bz - az;
+    const vx = cx - ax;
+    const vy = cy - ay;
+    const vz = cz - az;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz);
+    if (len < 1e-6 || !Number.isFinite(len)) return;
+    nx /= len;
+    ny /= len;
+    nz /= len;
+
+    this.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+    this.norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    this.uv.push(u0, v0, u1, v1, u2, v2);
+    this.col.push(cA.r, cA.g, cA.b, cB.r, cB.g, cB.b, cC.r, cC.g, cC.b);
+  }
+
+  public toGeometry(): THREE.BufferGeometry | null {
+    if (this.pos.length === 0) return null;
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    geom.setAttribute('normal', new THREE.Float32BufferAttribute(this.norm, 3));
+    geom.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    geom.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    geom.computeBoundingSphere();
+    return geom;
+  }
+}
+
+export class RibbonArrays {
+  public pos: number[] = [];
+  public norm: number[] = [];
+  public uv: number[] = [];
+  public col: number[] = [];
+
+  private pushTriangleWithNormal(
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+    cx: number,
+    cy: number,
+    cz: number,
+    u0: number,
+    v0: number,
+    u1: number,
+    v1: number,
+    u2: number,
+    v2: number,
+    color: THREE.Color,
+    ensureUpward = false
+  ): void {
+    const ux = bx - ax;
+    const uy = by - ay;
+    const uz = bz - az;
+    const vx = cx - ax;
+    const vy = cy - ay;
+    const vz = cz - az;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz);
+    if (len < 1e-6) return;
+    nx /= len;
+    ny /= len;
+    nz /= len;
+
+    if (ensureUpward && ny < 0) {
+      this.pos.push(ax, ay, az, cx, cy, cz, bx, by, bz);
+      this.uv.push(u0, v0, u2, v2, u1, v1);
+      nx = -nx;
+      ny = -ny;
+      nz = -nz;
+    } else {
+      this.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+      this.uv.push(u0, v0, u1, v1, u2, v2);
+    }
+
+    for (let k = 0; k < 3; k++) {
+      this.norm.push(nx, ny, nz);
+      this.col.push(color.r, color.g, color.b);
+    }
+  }
+
+  public addSegmentQuad(p0: Point3D, p1: Point3D, halfW: number, color: THREE.Color): void {
+    if (p0.y < 0.8 && p1.y < 0.8) return;
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.2) return;
+
+    const nx = -dz / len;
+    const nz = dx / len;
+
+    const ax = p0.x + nx * halfW;
+    const az = p0.z + nz * halfW;
+    const bx = p0.x - nx * halfW;
+    const bz = p0.z - nz * halfW;
+    const cx = p1.x - nx * halfW;
+    const cz = p1.z - nz * halfW;
+    const dxp = p1.x + nx * halfW;
+    const dzp = p1.z + nz * halfW;
+
+    const vLen = len * 0.08;
+    const uSpan = halfW * 0.16;
+
+    this.pushTriangleWithNormal(ax, p0.y, az, bx, p0.y, bz, cx, p1.y, cz, 0, 0, uSpan, 0, uSpan, vLen, color, true);
+    this.pushTriangleWithNormal(ax, p0.y, az, cx, p1.y, cz, dxp, p1.y, dzp, 0, 0, uSpan, vLen, 0, vLen, color, true);
+  }
+
+  public addConformedRoadSegment(
+    p0: Point3D,
+    p1: Point3D,
+    halfW: number,
+    lift: number,
+    color: THREE.Color,
+    sampleElevation: (x: number, z: number) => number,
+    addSkirts = true
+  ): void {
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.2) return;
+
+    const nx = -dz / len;
+    const nz = dx / len;
+
+    const ax = p0.x + nx * halfW;
+    const az = p0.z + nz * halfW;
+    const bx = p0.x - nx * halfW;
+    const bz = p0.z - nz * halfW;
+    const cx = p1.x - nx * halfW;
+    const cz = p1.z - nz * halfW;
+    const dxp = p1.x + nx * halfW;
+    const dzp = p1.z + nz * halfW;
+
+    const hL0 = sampleElevation(ax, az);
+    const hC0 = p0.y;
+    const hR0 = sampleElevation(bx, bz);
+
+    const hL1 = sampleElevation(dxp, dzp);
+    const hC1 = p1.y;
+    const hR1 = sampleElevation(cx, cz);
+
+    // Check midpoint cross-section so convex ridges cannot poke through the ribbon center
+    const mx = (p0.x + p1.x) * 0.5;
+    const mz = (p0.z + p1.z) * 0.5;
+    const hML = sampleElevation(mx + nx * halfW, mz + nz * halfW);
+    const hMC = sampleElevation(mx, mz);
+    const hMR = sampleElevation(mx - nx * halfW, mz - nz * halfW);
+
+    const minCrossH = Math.min(hL0, hC0, hR0, hL1, hC1, hR1);
+    if (minCrossH < 0.25 && Math.max(hC0, hC1) < 0.8) return;
+
+    let y0 = Math.max(hL0, hC0, hR0) + lift;
+    let y1 = Math.max(hL1, hC1, hR1) + lift;
+    const yMidNeeded = Math.max(hML, hMC, hMR) + lift;
+    const yMidCurrent = (y0 + y1) * 0.5;
+    if (yMidNeeded > yMidCurrent) {
+      const bump = yMidNeeded - yMidCurrent;
+      y0 += bump;
+      y1 += bump;
+    }
+
+    const vLen = len * 0.08;
+    const uSpan = halfW * 0.16;
+
+    this.pushTriangleWithNormal(ax, y0, az, bx, y0, bz, cx, y1, cz, 0, 0, uSpan, 0, uSpan, vLen, color, true);
+    this.pushTriangleWithNormal(ax, y0, az, cx, y1, cz, dxp, y1, dzp, 0, 0, uSpan, vLen, 0, vLen, color, true);
+
+    if (addSkirts) {
+      const skirtColor = color.clone().multiplyScalar(0.84);
+      const dropL0 = Math.min(y0 - 0.12, hL0 - 0.55);
+      const dropL1 = Math.min(y1 - 0.12, hL1 - 0.55);
+      if (y0 - hL0 > 0.35 || y1 - hL1 > 0.35) {
+        this.pushTriangleWithNormal(ax, dropL0, az, dxp, dropL1, dzp, dxp, y1, dzp, 0, 0, vLen, 0, vLen, 1, skirtColor, false);
+        this.pushTriangleWithNormal(ax, dropL0, az, dxp, y1, dzp, ax, y0, az, 0, 0, vLen, 1, 0, 1, skirtColor, false);
+      }
+
+      const dropR0 = Math.min(y0 - 0.12, hR0 - 0.55);
+      const dropR1 = Math.min(y1 - 0.12, hR1 - 0.55);
+      if (y0 - hR0 > 0.35 || y1 - hR1 > 0.35) {
+        this.pushTriangleWithNormal(bx, y0, bz, cx, y1, cz, cx, dropR1, cz, 0, 1, vLen, 1, vLen, 0, skirtColor, false);
+        this.pushTriangleWithNormal(bx, y0, bz, cx, dropR1, cz, bx, dropR0, bz, 0, 1, vLen, 0, 0, 0, skirtColor, false);
+      }
+    }
+  }
+
+  public addWallSegment(p0: Point3D, p1: Point3D, height: number, color: THREE.Color): void {
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.3) return;
+    const nx = -dz / len;
+    const nz = dx / len;
+    const halfT = 0.45;
+    const y0 = p0.y - 1.8;
+    const y1 = p0.y + height;
+    const y0b = p1.y - 1.8;
+    const y1b = p1.y + height;
+
+    for (const s of [-1, 1]) {
+      const x0 = p0.x + nx * halfT * s;
+      const z0 = p0.z + nz * halfT * s;
+      const x1 = p1.x + nx * halfT * s;
+      const z1 = p1.z + nz * halfT * s;
+      this.pos.push(x0, y0, z0, x1, y0b, z1, x1, y1b, z1);
+      this.pos.push(x0, y0, z0, x1, y1b, z1, x0, y1, z0);
+      this.uv.push(0, 0, len * 0.1, 0, len * 0.1, 1, 0, 0, len * 0.1, 1, 0, 1);
+      for (let k = 0; k < 6; k++) {
+        this.norm.push(nx * s, 0, nz * s);
+        this.col.push(color.r, color.g, color.b);
+      }
+    }
+  }
+
+  public toGeometry(includeUv = false): THREE.BufferGeometry | null {
+    if (this.pos.length === 0) return null;
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    geom.setAttribute('normal', new THREE.Float32BufferAttribute(this.norm, 3));
+    if (includeUv) {
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    }
+    geom.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    geom.computeBoundingSphere();
+    return geom;
+  }
+}

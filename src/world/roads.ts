@@ -1,0 +1,589 @@
+/**
+ * @file roads.ts
+ *
+ * @version 1.0.0
+ * @author BleckWolf25
+ * @license MIT
+ *
+ * @summary Terrain-conformed road/rail ribbons and road-subtracted park/beach/plaza generation.
+ *
+ * @description
+ * Generates 3.5 m subdivided road ribbons that sample left/center/right terrain cross-sections
+ * and emit shaded embankment skirts to prevent dashed z-fighting artifacts, builds a spatial road
+ * corridor index across all tiles, bisects park polygons into terrain-conforming triangles,
+ * and subtracts road corridors from parks so roundabouts and avenues render crisply.
+ *
+ * @since 09/12/2026
+ * @updated 09/12/2026
+ */
+// ---------- IMPORTS
+import * as THREE from 'three';
+import {
+  dedupeAdjacentVertices2D,
+  pointToSegmentDistSq2D,
+} from '../geo/polygon2d.ts';
+import { ensureCCW2D, lonLatToXZ, polygonSignedArea2D, type Point2D } from '../geo/projection.ts';
+import { RibbonArrays, type Point3D } from './geometry/meshBatch.ts';
+import type { CityMaterials } from './materials.ts';
+import type {
+  NormalizedOsmChunk,
+  OsmBeach,
+  OsmPark,
+  OsmPlaza,
+  OsmRailway,
+  OsmRoad,
+  OsmWall,
+} from './osmFetcher.ts';
+import type { TerrainSystem } from './terrain.ts';
+
+// ---------- CONSTANTS
+
+const ROAD_GRID_CELL_M = 40;
+const PARK_MAX_EDGE_M = 8.5;
+const PARK_NEAR_ROAD_MAX_EDGE_M = 2.2;
+const PARK_SURFACE_LIFT_M = 0.06;
+const PLAZA_SURFACE_LIFT_M = 0.20;
+const MAX_GLOBAL_TREES = 6500;
+
+interface RoadSpec {
+  width: number;
+  color: string;
+  lift: number;
+  isCalcada?: boolean;
+}
+
+const ROAD_SPECS: Record<string, RoadSpec> = {
+  motorway: { width: 14, color: '#272b30', lift: 0.50 },
+  motorway_link: { width: 8.5, color: '#2b2f35', lift: 0.46 },
+  trunk: { width: 12, color: '#2b2f35', lift: 0.48 },
+  trunk_link: { width: 8.0, color: '#30343b', lift: 0.44 },
+  primary: { width: 10.5, color: '#30343b', lift: 0.44 },
+  primary_link: { width: 7.4, color: '#343940', lift: 0.40 },
+  secondary: { width: 8.5, color: '#353a42', lift: 0.40 },
+  secondary_link: { width: 6.5, color: '#3a3f47', lift: 0.38 },
+  tertiary: { width: 7.2, color: '#3c4149', lift: 0.36 },
+  tertiary_link: { width: 6.0, color: '#40454d', lift: 0.34 },
+  residential: { width: 5.8, color: '#464b52', lift: 0.32 },
+  unclassified: { width: 5.5, color: '#494e56', lift: 0.30 },
+  living_street: { width: 5.2, color: '#8f8779', lift: 0.30, isCalcada: true },
+  pedestrian: { width: 6.4, color: '#9c9486', lift: 0.32, isCalcada: true },
+  service: { width: 3.8, color: '#4f545b', lift: 0.26 },
+};
+
+// ---------- TYPES
+
+export interface RoadsAndParksResult {
+  roadsGroup: THREE.Group;
+  parksGroup: THREE.Group;
+  roadsCount?: number;
+  parksCount?: number;
+}
+
+interface IndexedRoadSegment {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  halfW: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+class RoadCorridorIndex {
+  private grid = new Map<string, IndexedRoadSegment[]>();
+
+  public addSegment(ax: number, az: number, bx: number, bz: number, halfW: number): void {
+    const pad = halfW + 1.5;
+    const minX = Math.min(ax, bx) - pad;
+    const maxX = Math.max(ax, bx) + pad;
+    const minZ = Math.min(az, bz) - pad;
+    const maxZ = Math.max(az, bz) + pad;
+
+    const seg: IndexedRoadSegment = { ax, az, bx, bz, halfW, minX, maxX, minZ, maxZ };
+    const cx0 = Math.floor(minX / ROAD_GRID_CELL_M);
+    const cx1 = Math.floor(maxX / ROAD_GRID_CELL_M);
+    const cz0 = Math.floor(minZ / ROAD_GRID_CELL_M);
+    const cz1 = Math.floor(maxZ / ROAD_GRID_CELL_M);
+
+    for (let cz = cz0; cz <= cz1; cz++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const key = `${cx}_${cz}`;
+        let bucket = this.grid.get(key);
+        if (!bucket) {
+          bucket = [];
+          this.grid.set(key, bucket);
+        }
+        bucket.push(seg);
+      }
+    }
+  }
+
+  public queryBBox(minX: number, maxX: number, minZ: number, maxZ: number): IndexedRoadSegment[] {
+    const cx0 = Math.floor(minX / ROAD_GRID_CELL_M);
+    const cx1 = Math.floor(maxX / ROAD_GRID_CELL_M);
+    const cz0 = Math.floor(minZ / ROAD_GRID_CELL_M);
+    const cz1 = Math.floor(maxZ / ROAD_GRID_CELL_M);
+    const out: IndexedRoadSegment[] = [];
+    const seen = new Set<IndexedRoadSegment>();
+
+    for (let cz = cz0; cz <= cz1; cz++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const bucket = this.grid.get(`${cx}_${cz}`);
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) {
+          const s = bucket[i];
+          if (seen.has(s)) continue;
+          if (s.maxX < minX || s.minX > maxX || s.maxZ < minZ || s.minZ > maxZ) continue;
+          seen.add(s);
+          out.push(s);
+        }
+      }
+    }
+    return out;
+  }
+
+  public isPointInRoad(x: number, z: number, margin = 0.25, candidates?: IndexedRoadSegment[]): boolean {
+    const list = candidates ?? this.queryBBox(x - 1, x + 1, z - 1, z + 1);
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
+      const limit = s.halfW + margin;
+      if (pointToSegmentDistSq2D(x, z, s.ax, s.az, s.bx, s.bz) <= limit * limit) {
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
+// ---------- HELPER FUNCTIONS
+
+function subdividePolylineXZ(
+  coordsLonLat: Array<[number, number]>,
+  terrain: TerrainSystem,
+  maxSegLen = 3.5
+): Point3D[] {
+  const out: Point3D[] = [];
+  for (let i = 0; i < coordsLonLat.length; i++) {
+    const p = lonLatToXZ(coordsLonLat[i][0], coordsLonLat[i][1]);
+    if (i > 0) {
+      const prev = out[out.length - 1];
+      const dist = Math.hypot(p.x - prev.x, p.z - prev.z);
+      const steps = Math.min(48, Math.floor(dist / maxSegLen));
+      for (let s = 1; s <= steps; s++) {
+        const t = s / (steps + 1);
+        const sx = prev.x + (p.x - prev.x) * t;
+        const sz = prev.z + (p.z - prev.z) * t;
+        out.push({ x: sx, y: terrain.sampleElevation(sx, sz), z: sz });
+      }
+    }
+    out.push({ x: p.x, y: terrain.sampleElevation(p.x, p.z), z: p.z });
+  }
+  return out;
+}
+
+function longestEdgeLength2D(a: Point2D, b: Point2D, c: Point2D): { maxLen: number; edge: 0 | 1 | 2 } {
+  const l0 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const l1 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+  const l2 = Math.hypot(a[0] - c[0], a[1] - c[1]);
+  if (l0 >= l1 && l0 >= l2) return { maxLen: l0, edge: 0 };
+  if (l1 >= l2) return { maxLen: l1, edge: 1 };
+  return { maxLen: l2, edge: 2 };
+}
+
+function bisectTriangleLongestEdge(
+  a: Point2D,
+  b: Point2D,
+  c: Point2D,
+  maxEdge: number,
+  out: Array<[Point2D, Point2D, Point2D]>,
+  depth = 0
+): void {
+  const { maxLen, edge } = longestEdgeLength2D(a, b, c);
+  if (maxLen <= maxEdge || depth >= 7) {
+    out.push([a, b, c]);
+    return;
+  }
+  if (edge === 0) {
+    const m: Point2D = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+    bisectTriangleLongestEdge(a, m, c, maxEdge, out, depth + 1);
+    bisectTriangleLongestEdge(m, b, c, maxEdge, out, depth + 1);
+  } else if (edge === 1) {
+    const m: Point2D = [(b[0] + c[0]) * 0.5, (b[1] + c[1]) * 0.5];
+    bisectTriangleLongestEdge(a, b, m, maxEdge, out, depth + 1);
+    bisectTriangleLongestEdge(a, m, c, maxEdge, out, depth + 1);
+  } else {
+    const m: Point2D = [(c[0] + a[0]) * 0.5, (c[1] + a[1]) * 0.5];
+    bisectTriangleLongestEdge(a, b, m, maxEdge, out, depth + 1);
+    bisectTriangleLongestEdge(m, b, c, maxEdge, out, depth + 1);
+  }
+}
+
+function emitSurfacePolygon(
+  outerLonLat: Array<[number, number]>,
+  color: THREE.Color,
+  lift: number,
+  targetArrays: RibbonArrays,
+  terrain: TerrainSystem,
+  roadIndex: RoadCorridorIndex | null,
+  collectTrees: boolean,
+  isForest: boolean,
+  treeCoords: Array<{ x: number; y: number; z: number; scale: number; tint: number }>,
+  includeUv = false
+): boolean {
+  const rawPts: Point2D[] = [];
+  for (const [lon, lat] of outerLonLat) {
+    const xz = lonLatToXZ(lon, lat);
+    rawPts.push([xz.x, -xz.z]);
+  }
+  const pts2D = dedupeAdjacentVertices2D(rawPts, 0.15);
+  if (pts2D.length < 3) return false;
+  const area = Math.abs(polygonSignedArea2D(pts2D));
+  if (area < 36) return false;
+
+  const ccw = ensureCCW2D(pts2D);
+  const contour = ccw.map(([x, y]) => new THREE.Vector2(x, y));
+  let tris: number[][];
+  try {
+    tris = THREE.ShapeUtils.triangulateShape(contour, []);
+  } catch {
+    return false;
+  }
+
+  const baseTris: Array<[Point2D, Point2D, Point2D]> = [];
+  for (let t = 0; t < tris.length; t++) {
+    const [i0, i1, i2] = tris[t];
+    const a = ccw[i0];
+    const b = ccw[i1];
+    const c = ccw[i2];
+    if (!a || !b || !c) continue;
+    bisectTriangleLongestEdge(a, b, c, PARK_MAX_EDGE_M, baseTris, 0);
+  }
+
+  const finalTris: Array<[Point2D, Point2D, Point2D]> = [];
+  for (let i = 0; i < baseTris.length; i++) {
+    const [a, b, c] = baseTris[i];
+    if (!roadIndex) {
+      finalTris.push([a, b, c]);
+      continue;
+    }
+
+    const triMinX = Math.min(a[0], b[0], c[0]);
+    const triMaxX = Math.max(a[0], b[0], c[0]);
+    const triMinZ = Math.min(-a[1], -b[1], -c[1]);
+    const triMaxZ = Math.max(-a[1], -b[1], -c[1]);
+    const nearbyRoads = roadIndex.queryBBox(triMinX, triMaxX, triMinZ, triMaxZ);
+
+    if (nearbyRoads.length === 0) {
+      finalTris.push([a, b, c]);
+      continue;
+    }
+
+    // Refine triangle near roads so roundabout and avenue lanes are cleanly carved out
+    const fineTris: Array<[Point2D, Point2D, Point2D]> = [];
+    bisectTriangleLongestEdge(a, b, c, PARK_NEAR_ROAD_MAX_EDGE_M, fineTris, 0);
+    for (let f = 0; f < fineTris.length; f++) {
+      const [fa, fb, fc] = fineTris[f];
+      const cx = (fa[0] + fb[0] + fc[0]) / 3;
+      const cz = (-fa[1] - fb[1] - fc[1]) / 3;
+      if (roadIndex.isPointInRoad(cx, cz, 0.25, nearbyRoads)) continue;
+      if (
+        roadIndex.isPointInRoad(fa[0], -fa[1], 0.1, nearbyRoads) &&
+        roadIndex.isPointInRoad(fb[0], -fb[1], 0.1, nearbyRoads) &&
+        roadIndex.isPointInRoad(fc[0], -fc[1], 0.1, nearbyRoads)
+      ) {
+        continue;
+      }
+      finalTris.push([fa, fb, fc]);
+    }
+  }
+
+  for (let t = 0; t < finalTris.length; t++) {
+    const [a, b, c] = finalTris[t];
+    const ha = terrain.sampleElevation(a[0], -a[1]);
+    const hb = terrain.sampleElevation(b[0], -b[1]);
+    const hc = terrain.sampleElevation(c[0], -c[1]);
+    if (ha < 0.25 || hb < 0.25 || hc < 0.25) continue;
+
+    const ya = ha + lift;
+    const yb = hb + lift;
+    const yc = hc + lift;
+
+    // Real sloped geometric normal
+    const ux = b[0] - a[0];
+    const uy = yb - ya;
+    const uz = -b[1] - -a[1];
+    const vx = c[0] - a[0];
+    const vy = yc - ya;
+    const vz = -c[1] - -a[1];
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const nLen = Math.hypot(nx, ny, nz);
+    if (nLen < 1e-6) continue;
+    nx /= nLen;
+    ny /= nLen;
+    nz /= nLen;
+    if (ny < 0) {
+      targetArrays.pos.push(a[0], ya, -a[1], c[0], yc, -c[1], b[0], yb, -b[1]);
+      nx = -nx;
+      ny = -ny;
+      nz = -nz;
+      if (includeUv) {
+        targetArrays.uv.push(a[0] * 0.08, a[1] * 0.08, c[0] * 0.08, c[1] * 0.08, b[0] * 0.08, b[1] * 0.08);
+      }
+    } else {
+      targetArrays.pos.push(a[0], ya, -a[1], b[0], yb, -b[1], c[0], yc, -c[1]);
+      if (includeUv) {
+        targetArrays.uv.push(a[0] * 0.08, a[1] * 0.08, b[0] * 0.08, b[1] * 0.08, c[0] * 0.08, c[1] * 0.08);
+      }
+    }
+
+    for (let k = 0; k < 3; k++) {
+      targetArrays.norm.push(nx, ny, nz);
+      targetArrays.col.push(color.r, color.g, color.b);
+    }
+
+    if (collectTrees && treeCoords.length < MAX_GLOBAL_TREES && (t * 31 + Math.round(a[0])) % (isForest ? 3 : 7) === 0) {
+      const tx = (a[0] + b[0] + c[0]) / 3;
+      const tz = (-a[1] - b[1] - c[1]) / 3;
+      const ty = terrain.sampleElevation(tx, tz);
+      if (ty > 1.2 && (!roadIndex || !roadIndex.isPointInRoad(tx, tz, 1.8))) {
+        treeCoords.push({
+          x: tx,
+          y: ty,
+          z: tz,
+          scale: (isForest ? 1.18 : 0.92) + (t % 5) * 0.08,
+          tint: t % 3,
+        });
+      }
+    }
+  }
+
+  return true;
+}
+
+function buildGroupsFromArrays(
+  asphaltArrays: RibbonArrays,
+  calcadaArrays: RibbonArrays,
+  wallArrays: RibbonArrays,
+  parkArrays: RibbonArrays,
+  treeCoords: Array<{ x: number; y: number; z: number; scale: number; tint: number }>,
+  materials: CityMaterials,
+  roadsCount: number,
+  parksCount: number
+): RoadsAndParksResult {
+  const roadsGroup = new THREE.Group();
+  const asphaltGeom = asphaltArrays.toGeometry();
+  const calcadaGeom = calcadaArrays.toGeometry(true);
+  const wallGeom = wallArrays.toGeometry();
+
+  if (asphaltGeom) {
+    const m = new THREE.Mesh(asphaltGeom, materials.roadVertex);
+    m.name = 'osm-roads-asphalt';
+    m.receiveShadow = true;
+    roadsGroup.add(m);
+  }
+  if (calcadaGeom) {
+    const m = new THREE.Mesh(calcadaGeom, materials.calcada);
+    m.name = 'osm-roads-calcada';
+    m.receiveShadow = true;
+    roadsGroup.add(m);
+  }
+  if (wallGeom) {
+    const m = new THREE.Mesh(wallGeom, materials.granite);
+    m.name = 'osm-retaining-walls';
+    m.castShadow = true;
+    m.receiveShadow = true;
+    roadsGroup.add(m);
+  }
+
+  const parksGroup = new THREE.Group();
+  const parksGeom = parkArrays.toGeometry();
+  if (parksGeom) {
+    const m = new THREE.Mesh(parksGeom, materials.parkTurf);
+    m.name = 'osm-parks-turf';
+    m.receiveShadow = true;
+    parksGroup.add(m);
+  }
+
+  if (treeCoords.length > 0) {
+    const trunkGeom = new THREE.CylinderGeometry(0.16, 0.26, 2.8, 6);
+    trunkGeom.translate(0, 1.4, 0);
+    const crownGeom = new THREE.IcosahedronGeometry(2.3, 1);
+    crownGeom.translate(0, 4.1, 0);
+
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#4c3a2b', roughness: 0.95 });
+    const crownMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88 });
+
+    const trunks = new THREE.InstancedMesh(trunkGeom, trunkMat, treeCoords.length);
+    const crowns = new THREE.InstancedMesh(crownGeom, crownMat, treeCoords.length);
+    trunks.name = 'osm-tree-trunks';
+    crowns.name = 'osm-tree-crowns';
+    trunks.castShadow = true;
+    crowns.castShadow = true;
+    crowns.receiveShadow = true;
+
+    const palette = [new THREE.Color('#3b5f2e'), new THREE.Color('#476e36'), new THREE.Color('#2f4f27')];
+    const dummy = new THREE.Object3D();
+
+    for (let i = 0; i < treeCoords.length; i++) {
+      const t = treeCoords[i];
+      dummy.position.set(t.x, t.y, t.z);
+      dummy.scale.set(t.scale, t.scale * 1.15, t.scale);
+      dummy.rotation.y = (i * 1.73) % (Math.PI * 2);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      crowns.setMatrixAt(i, dummy.matrix);
+      crowns.setColorAt(i, palette[t.tint]);
+    }
+    trunks.instanceMatrix.needsUpdate = true;
+    crowns.instanceMatrix.needsUpdate = true;
+    if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+    parksGroup.add(trunks, crowns);
+  }
+
+  return { roadsGroup, parksGroup, roadsCount, parksCount };
+}
+
+// ---------- PUBLIC API / EXPORTS
+
+export function buildRoadsAndParksChunk(
+  roads: OsmRoad[],
+  railways: OsmRailway[],
+  parks: OsmPark[],
+  beaches: OsmBeach[],
+  walls: OsmWall[],
+  terrain: TerrainSystem,
+  materials: CityMaterials,
+  seenIds: Set<string>,
+  plazas: OsmPlaza[] = []
+): RoadsAndParksResult {
+  const asphaltArrays = new RibbonArrays();
+  const calcadaArrays = new RibbonArrays();
+  const parkArrays = new RibbonArrays();
+  const wallArrays = new RibbonArrays();
+  const roadIndex = new RoadCorridorIndex();
+  const treeCoords: Array<{ x: number; y: number; z: number; scale: number; tint: number }> = [];
+  const tmpColor = new THREE.Color();
+  const sampleElev = (x: number, z: number): number => terrain.sampleElevation(x, z);
+  let roadsCount = 0;
+  let parksCount = 0;
+
+  for (const r of roads) {
+    if (seenIds.has(r.id)) continue;
+    seenIds.add(r.id);
+    if (r.tunnel || r.bridge) continue;
+
+    const spec = ROAD_SPECS[r.highway] ?? ROAD_SPECS.residential;
+    const pts = subdividePolylineXZ(r.coords, terrain);
+    tmpColor.set(spec.color);
+    const halfW = spec.width * 0.5;
+    const target = spec.isCalcada ? calcadaArrays : asphaltArrays;
+    for (let i = 0; i < pts.length - 1; i++) {
+      roadIndex.addSegment(pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z, halfW);
+      target.addConformedRoadSegment(pts[i], pts[i + 1], halfW, spec.lift, tmpColor, sampleElev, true);
+    }
+    roadsCount++;
+  }
+
+  for (const rail of railways) {
+    if (seenIds.has(rail.id)) continue;
+    seenIds.add(rail.id);
+    if (rail.tunnel) continue;
+
+    const isMetro = rail.railway === 'light_rail' || rail.railway === 'subway' || rail.railway === 'tram';
+    const pts = subdividePolylineXZ(rail.coords, terrain);
+    tmpColor.set(isMetro ? '#5c554c' : '#4a433d');
+    const halfW = isMetro ? 2.2 : 2.9;
+    for (let i = 0; i < pts.length - 1; i++) {
+      roadIndex.addSegment(pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z, halfW);
+      asphaltArrays.addConformedRoadSegment(pts[i], pts[i + 1], halfW, 0.52, tmpColor, sampleElev, false);
+    }
+  }
+
+  for (const w of walls) {
+    if (seenIds.has(w.id)) continue;
+    seenIds.add(w.id);
+    const pts = subdividePolylineXZ(w.coords, terrain);
+    tmpColor.set('#8f887d');
+    for (let i = 0; i < pts.length - 1; i++) {
+      wallArrays.addWallSegment(pts[i], pts[i + 1], 3.2, tmpColor);
+    }
+  }
+
+  const cPlaza = new THREE.Color('#c9c0b2');
+  for (const pz of plazas) {
+    if (seenIds.has(pz.id)) continue;
+    seenIds.add(pz.id);
+    emitSurfacePolygon(pz.outer, cPlaza, PLAZA_SURFACE_LIFT_M, calcadaArrays, terrain, null, false, false, treeCoords, true);
+  }
+
+  const cPark = new THREE.Color('#4d6d3b');
+  const cForest = new THREE.Color('#39562b');
+  const cBeach = new THREE.Color('#d4c196');
+
+  for (const p of parks) {
+    if (seenIds.has(p.id)) continue;
+    seenIds.add(p.id);
+    if (emitSurfacePolygon(p.outer, p.isForest ? cForest : cPark, PARK_SURFACE_LIFT_M, parkArrays, terrain, roadIndex, true, p.isForest, treeCoords)) {
+      parksCount++;
+    }
+  }
+
+  for (const b of beaches) {
+    if (seenIds.has(b.id)) continue;
+    seenIds.add(b.id);
+    emitSurfacePolygon(b.outer, cBeach, 0.12, parkArrays, terrain, null, false, false, treeCoords);
+  }
+
+  return buildGroupsFromArrays(
+    asphaltArrays,
+    calcadaArrays,
+    wallArrays,
+    parkArrays,
+    treeCoords,
+    materials,
+    roadsCount,
+    parksCount
+  );
+}
+
+export async function buildMergedRoadsAndParks(
+  chunks: NormalizedOsmChunk[],
+  terrain: TerrainSystem,
+  materials: CityMaterials,
+  onYield?: () => Promise<void>
+): Promise<RoadsAndParksResult> {
+  const seenIds = new Set<string>();
+  const allRoads: OsmRoad[] = [];
+  const allRailways: OsmRailway[] = [];
+  const allParks: OsmPark[] = [];
+  const allPlazas: OsmPlaza[] = [];
+  const allBeaches: OsmBeach[] = [];
+  const allWalls: OsmWall[] = [];
+
+  for (let c = 0; c < chunks.length; c++) {
+    const ch = chunks[c];
+    allRoads.push(...ch.roads);
+    allRailways.push(...ch.railways);
+    allParks.push(...ch.parks);
+    if (ch.plazas) allPlazas.push(...ch.plazas);
+    if (ch.beaches) allBeaches.push(...ch.beaches);
+    if (ch.walls) allWalls.push(...ch.walls);
+  }
+
+  if (onYield) await onYield();
+  return buildRoadsAndParksChunk(
+    allRoads,
+    allRailways,
+    allParks,
+    allBeaches,
+    allWalls,
+    terrain,
+    materials,
+    seenIds,
+    allPlazas
+  );
+}

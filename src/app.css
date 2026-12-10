@@ -1,0 +1,456 @@
+/*
+ * @file app.css
+ *
+ * @version 1.0.0
+ * @author BleckWolf25
+ * @license MIT
+ *
+ * @summary Global architectural HUD styling, layout primitives, and responsive rules.
+ *
+ * @description
+ * Implements the dark-slate drafting studio interface tokens, segmented view-mode switcher,
+ * compact popover drawers (layers, landmark catalog, diagnostics), range sliders, and mobile
+ * viewport positioning with reduced-motion accessibility support.
+ *
+ * @since 09/12/2026
+ * @updated 09/12/2026
+ */
+
+/* ---------- DESIGN TOKENS ---------- */
+
+:root {
+  --bg-panel: rgba(17, 22, 28, 0.89);
+  --bg-chip: rgba(29, 36, 45, 0.92);
+  --border-stone: rgba(224, 217, 203, 0.16);
+  --text-primary: #efebe2;
+  --text-secondary: #a8a296;
+  --accent-azulejo: #2563a6;
+  --accent-azulejo-hover: #3579c4;
+  --accent-amber: #c98a38;
+  --radius-panel: 8px;
+  --radius-pill: 999px;
+}
+
+/* ---------- BASE LAYOUT ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #141920;
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.viewport {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- HUD PANELS ---------- */
+
+.hud-top-left,
+.drawer-panel,
+.preset-strip {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-stone);
+  border-radius: var(--radius-panel);
+  backdrop-filter: blur(8px);
+}
+
+.hud-top-left {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  width: min(376px, calc(100vw - 32px));
+  padding: 12px 14px;
+  z-index: 10;
+}
+
+.hud-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hud-title-row h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.mode-switch {
+  display: inline-flex;
+  padding: 2px;
+  background: rgba(11, 15, 20, 0.72);
+  border: 1px solid var(--border-stone);
+  border-radius: var(--radius-pill);
+  gap: 2px;
+}
+
+.mode-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.mode-btn.active {
+  background: var(--accent-azulejo);
+  color: #ffffff;
+}
+
+.hud-subtitle {
+  margin: 3px 0 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.status-grid,
+.diag-grid {
+  display: grid;
+  gap: 5px;
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.status-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.status-value {
+  font-size: 11.5px;
+  color: var(--text-primary);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.progress-track {
+  margin-top: 9px;
+  height: 3px;
+  width: 100%;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--accent-azulejo);
+  transition: width 180ms ease-out;
+}
+
+.isolation-banner {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-stone);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #f3c87b;
+}
+
+.action-row {
+  margin-top: 9px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---------- CONTROLS & BUTTONS ---------- */
+
+.btn-secondary,
+.btn-icon,
+.preset-btn {
+  appearance: none;
+  border: 1px solid var(--border-stone);
+  background: var(--bg-chip);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.btn-secondary:hover,
+.btn-icon:hover,
+.preset-btn:hover {
+  background: rgba(45, 55, 68, 0.96);
+  border-color: rgba(224, 217, 203, 0.34);
+}
+
+.btn-secondary:focus-visible,
+.btn-icon:focus-visible,
+.preset-btn:focus-visible,
+.mode-btn:focus-visible,
+.landmark-item:focus-visible,
+.search-input:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent-azulejo-hover);
+  outline-offset: 2px;
+}
+
+.btn-secondary {
+  border-radius: var(--radius-pill);
+  padding: 4px 10px;
+}
+
+.hud-top-right {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  z-index: 10;
+}
+
+.toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-pill);
+  padding: 6px 12px;
+}
+
+.btn-icon.active {
+  background: var(--accent-azulejo);
+  border-color: var(--accent-azulejo-hover);
+  color: #ffffff;
+}
+
+/* ---------- DRAWER POPOVERS ---------- */
+
+.drawer-panel {
+  padding: 11px 13px;
+  width: min(286px, calc(100vw - 32px));
+  display: grid;
+  gap: 8px;
+}
+
+.panel-heading {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.drawer-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: #f3c87b;
+}
+
+.toggle-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.toggle-item.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.toggle-item input {
+  accent-color: var(--accent-azulejo);
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+.search-input {
+  width: 100%;
+  padding: 6px 9px;
+  background: rgba(11, 15, 20, 0.72);
+  border: 1px solid var(--border-stone);
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.landmark-list {
+  display: grid;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.landmark-item {
+  appearance: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  background: rgba(29, 36, 45, 0.65);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.landmark-item:hover {
+  background: rgba(45, 55, 68, 0.9);
+  border-color: var(--border-stone);
+}
+
+.landmark-item.selected {
+  background: rgba(37, 99, 166, 0.35);
+  border-color: var(--accent-azulejo-hover);
+}
+
+.landmark-name {
+  font-weight: 500;
+}
+
+.landmark-zone {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.slider-item {
+  display: grid;
+  gap: 3px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.slider-item input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent-azulejo);
+}
+
+.drawer-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.shortcuts-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* ---------- PRESET BAR ---------- */
+
+.hud-bottom {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.preset-strip {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 6px 8px;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-pill);
+}
+
+.preset-btn {
+  border-radius: var(--radius-pill);
+  padding: 5px 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.preset-btn.active {
+  background: var(--accent-azulejo);
+  border-color: var(--accent-azulejo-hover);
+  color: #ffffff;
+}
+
+/* ---------- RESPONSIVE & ACCESSIBILITY ---------- */
+
+@media (max-width: 720px) {
+  .hud-top-right {
+    top: auto;
+    bottom: 68px;
+    right: 12px;
+  }
+
+  .hud-top-left {
+    top: 12px;
+    left: 12px;
+  }
+
+  .hud-bottom {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill,
+  .btn-secondary,
+  .btn-icon,
+  .preset-btn,
+  .mode-btn {
+    transition: none;
+  }
+}
