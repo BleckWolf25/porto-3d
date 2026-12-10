@@ -1,19 +1,19 @@
 /**
  * @file pads.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
  * @summary Smooth terrain leveling pads for hand-modeled landmark plazas and coastal forts.
  *
  * @description
- * Computes planar target elevations beneath landmark footprints and blends terrain smoothly
- * across a 24-meter skirt radius with inverse-distance weighting so monuments sit flush
- * without floating or cliff clipping.
+ * Computes planar target elevations beneath landmark footprints, indexes them into a spatial
+ * grid for fast O(1) lookup during 8 m terrain surface generation, and blends terrain smoothly
+ * across a 24-meter skirt radius.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 10/12/2026
  */
 // ---------- IMPORTS
 import { lonLatToXZ } from '../../geo/projection.ts';
@@ -37,6 +37,11 @@ export interface LandmarkPad {
   forceLand: boolean;
   explicitY: number | undefined;
   height: number;
+}
+
+export interface PadSpatialIndex {
+  cellSize: number;
+  grid: Map<string, LandmarkPad[]>;
 }
 
 // ---------- HELPER FUNCTIONS
@@ -115,6 +120,29 @@ export function buildLandmarkPads(sampleNatural: (x: number, z: number) => numbe
   return pads;
 }
 
+export function createPadSpatialIndex(pads: LandmarkPad[], cellSize = 128): PadSpatialIndex {
+  const grid = new Map<string, LandmarkPad[]>();
+  for (const p of pads) {
+    const r = Math.sqrt(p.reach2);
+    const x0 = Math.floor((p.cx - r) / cellSize);
+    const x1 = Math.floor((p.cx + r) / cellSize);
+    const z0 = Math.floor((p.cz - r) / cellSize);
+    const z1 = Math.floor((p.cz + r) / cellSize);
+    for (let cz = z0; cz <= z1; cz++) {
+      for (let cx = x0; cx <= x1; cx++) {
+        const k = `${cx}_${cz}`;
+        let bucket = grid.get(k);
+        if (!bucket) {
+          bucket = [];
+          grid.set(k, bucket);
+        }
+        bucket.push(p);
+      }
+    }
+  }
+  return { cellSize, grid };
+}
+
 export function applyLandmarkPads(pads: LandmarkPad[], x: number, z: number, h: number): number {
   let wSum = 0;
   let hwSum = 0;
@@ -145,4 +173,15 @@ export function applyLandmarkPads(pads: LandmarkPad[], x: number, z: number, h: 
 
   const padH = hwSum / wSum;
   return h + (padH - h) * maxT;
+}
+
+export function applyLandmarkPadsIndexed(
+  index: PadSpatialIndex,
+  x: number,
+  z: number,
+  h: number
+): number {
+  const bucket = index.grid.get(`${Math.floor(x / index.cellSize)}_${Math.floor(z / index.cellSize)}`);
+  if (!bucket) return h;
+  return applyLandmarkPads(bucket, x, z, h);
 }

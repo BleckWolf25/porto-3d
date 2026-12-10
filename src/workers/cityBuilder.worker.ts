@@ -1,0 +1,215 @@
+/**
+ * @file cityBuilder.worker.ts
+ *
+ * @version 1.0.0
+ * @author BleckWolf25
+ * @license MIT
+ *
+ * @summary Web Worker offloading DEM surface synthesis, OSM chunk loading, water stitching, and city meshing.
+ *
+ * @description
+ * Builds TerrainSystem surface grids off-thread for instant first paint, streams all 24 OSM
+ * chunks, runs global WaterStitcher + riverbed clamping, and transfers Float32Array sector
+ * geometry buffers back to the main thread with zero-copy ArrayBuffer transferables.
+ *
+ * @since 10/12/2026
+ * @updated 10/12/2026
+ */
+// ---------- IMPORTS
+import type * as THREE from 'three';
+import { getChunkBoundsList, type ChunkBounds } from '../geo/projection.ts';
+import { TerrainSystem } from '../world/terrain.ts';
+import { fetchOsmChunk, type NormalizedOsmChunk } from '../world/osmFetcher.ts';
+import { WaterStitcher } from '../world/osm/waterStitcher.ts';
+import {
+  buildCityBuildingsBuffers,
+  type CityBuildingsBufferResult,
+} from '../world/buildings/buildBuildingsChunk.ts';
+import {
+  buildRoadsAndParksBuffers,
+  type RoadsAndParksBufferResult,
+} from '../world/roads.ts';
+import { collectTransferables, type RawGeometryBuffers } from '../world/geometry/meshBatch.ts';
+import type { OsmProgressPayload } from '../types.ts';
+
+// ---------- TYPES
+
+export type WorkerRequest =
+  | { type: 'start'; origin: string }
+  | { type: 'retry'; origin: string; tiles: ChunkBounds[] };
+
+export type WorkerResponse =
+  | { type: 'dem-status'; label: string }
+  | {
+      type: 'terrain-ready';
+      gridCols: number;
+      gridRows: number;
+      demGrid: Float32Array | null;
+      sourceLabel: string;
+      surfaceCols: number;
+      surfaceRows: number;
+      surface: Float32Array;
+    }
+  | { type: 'osm-progress'; payload: OsmProgressPayload }
+  | {
+      type: 'city-ready';
+      surface: Float32Array;
+      waterBuffers: RawGeometryBuffers | null;
+      waterPolygonsCount: number;
+      buildings: CityBuildingsBufferResult;
+      roadsAndParks: RoadsAndParksBufferResult;
+      failedTiles: ChunkBounds[];
+      generationTimeMs: number;
+    };
+
+// ---------- WORKER STATE
+
+const terrain = new TerrainSystem();
+const loadedChunks = new Map<string, NormalizedOsmChunk>();
+let totalTilesCount = 0;
+
+// ---------- HELPER FUNCTIONS
+
+function postTerrainReady(): void {
+  const demCopy = terrain.demGrid ? terrain.demGrid.slice() : null;
+  const surfCopy = terrain.surface!.slice();
+  const transfer: Transferable[] = [surfCopy.buffer];
+  if (demCopy) transfer.push(demCopy.buffer);
+
+  self.postMessage(
+    {
+      type: 'terrain-ready',
+      gridCols: terrain.gridCols,
+      gridRows: terrain.gridRows,
+      demGrid: demCopy,
+      sourceLabel: terrain.sourceLabel,
+      surfaceCols: terrain.surfaceCols,
+      surfaceRows: terrain.surfaceRows,
+      surface: surfCopy,
+    } satisfies WorkerResponse,
+    { transfer }
+  );
+}
+
+async function fetchQueueAndRebuild(queue: ChunkBounds[], origin: string): Promise<void> {
+  let cursor = 0;
+  const failedTiles: ChunkBounds[] = [];
+
+  async function worker(): Promise<void> {
+    while (cursor < queue.length) {
+      const chunk = queue[cursor++];
+      try {
+        const data = await fetchOsmChunk(chunk, origin);
+        loadedChunks.set(chunk.id, data);
+      } catch {
+        failedTiles.push(chunk);
+      }
+      self.postMessage({
+        type: 'osm-progress',
+        payload: {
+          totalBuildings: 0,
+          completedTiles: loadedChunks.size,
+          failedCount: failedTiles.length,
+          totalTiles: totalTilesCount,
+        },
+      } satisfies WorkerResponse);
+    }
+  }
+
+  await Promise.all(Array.from({ length: 4 }, () => worker()));
+
+  const t0 = performance.now();
+  const chunkList = Array.from(loadedChunks.values());
+
+  self.postMessage({
+    type: 'osm-progress',
+    payload: {
+      totalBuildings: 0,
+      completedTiles: loadedChunks.size,
+      failedCount: failedTiles.length,
+      totalTiles: totalTilesCount,
+      phaseLabel: 'Stitching water multipolygons...',
+    },
+  } satisfies WorkerResponse);
+
+  const stitcher = new WaterStitcher();
+  for (let i = 0; i < chunkList.length; i++) {
+    stitcher.ingestChunk(chunkList[i]);
+  }
+  const waterResult = stitcher.finalize();
+  terrain.applyWaterPolygons(waterResult.isPointInWaterXZ, null);
+
+  let waterBuffers: RawGeometryBuffers | null = null;
+  if (waterResult.geometry) {
+    const g = waterResult.geometry;
+    waterBuffers = {
+      pos: (g.getAttribute('position') as THREE.BufferAttribute).array as Float32Array,
+      norm: (g.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array,
+      uv: (g.getAttribute('uv') as THREE.BufferAttribute).array as Float32Array,
+      col: new Float32Array(0),
+    };
+  }
+
+  self.postMessage({
+    type: 'osm-progress',
+    payload: {
+      totalBuildings: 0,
+      completedTiles: loadedChunks.size,
+      failedCount: failedTiles.length,
+      totalTiles: totalTilesCount,
+      phaseLabel: 'Building sector city blocks...',
+    },
+  } satisfies WorkerResponse);
+
+  const buildings = await buildCityBuildingsBuffers(chunkList, terrain);
+  const roadsAndParks = await buildRoadsAndParksBuffers(chunkList, terrain);
+  const generationTimeMs = Math.round(performance.now() - t0);
+
+  const finalSurf = terrain.surface!.slice();
+  const transfer: Transferable[] = [finalSurf.buffer];
+  if (waterBuffers) {
+    transfer.push(waterBuffers.pos.buffer, waterBuffers.norm.buffer);
+    if (waterBuffers.uv) transfer.push(waterBuffers.uv.buffer);
+  }
+  for (const s of buildings.sectors) {
+    collectTransferables([s.foundations, s.plinths, s.historic, s.azulejo, s.modern, s.roofs], transfer);
+  }
+  for (const s of roadsAndParks.sectors) {
+    collectTransferables([s.asphalt, s.calcada, s.walls, s.parks], transfer);
+  }
+  if (roadsAndParks.treeData.length > 0) {
+    transfer.push(roadsAndParks.treeData.buffer);
+  }
+
+  self.postMessage(
+    {
+      type: 'city-ready',
+      surface: finalSurf,
+      waterBuffers,
+      waterPolygonsCount: waterResult.polygonCount,
+      buildings,
+      roadsAndParks,
+      failedTiles,
+      generationTimeMs,
+    } satisfies WorkerResponse,
+    { transfer }
+  );
+}
+
+// ---------- WORKER ENTRYPOINT
+
+self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
+  const msg = event.data;
+  if (msg.type === 'start') {
+    await terrain.init((label) => {
+      self.postMessage({ type: 'dem-status', label } satisfies WorkerResponse);
+    }, msg.origin);
+    postTerrainReady();
+
+    const chunks = getChunkBoundsList();
+    totalTilesCount = chunks.length;
+    await fetchQueueAndRebuild(chunks, msg.origin);
+  } else if (msg.type === 'retry' && msg.tiles.length > 0) {
+    await fetchQueueAndRebuild(msg.tiles, msg.origin);
+  }
+};

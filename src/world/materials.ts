@@ -91,8 +91,29 @@ export interface CityMaterials {
 }
 
 // ---------- PUBLIC API / EXPORTS
-
 export { createSignMaterial };
+
+let cachedMaterials: CityMaterials | null = null;
+
+function markSharedTextures(mats: CityMaterials): void {
+  for (const mat of Object.values(mats)) {
+    const rec = mat as unknown as Record<string, unknown>;
+    for (const key of ['map', 'bumpMap', 'roughnessMap', 'normalMap', 'emissiveMap', 'aoMap']) {
+      const tex = rec[key];
+      if (tex instanceof THREE.Texture) {
+        tex.userData.shared = true;
+      }
+    }
+  }
+}
+
+export function getSharedCityMaterials(): CityMaterials {
+  if (!cachedMaterials) {
+    cachedMaterials = createCityMaterials();
+    markSharedTextures(cachedMaterials);
+  }
+  return cachedMaterials;
+}
 
 export function createCityMaterials(): CityMaterials {
   const foundationMaps = createFoundationGraniteMaps();
@@ -310,11 +331,12 @@ export function createCityMaterials(): CityMaterials {
     }),
     glass: new THREE.MeshPhysicalMaterial({
       color: '#5b8299',
-      roughness: 0.12,
-      metalness: 0.14,
-      transmission: 0.25,
+      roughness: 0.08,
+      metalness: 0.18,
+      reflectivity: 0.9,
+      envMapIntensity: 1.35,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.78,
     }),
     corrugatedGlass: new THREE.MeshPhysicalMaterial({
       map: corrugatedMaps.map,

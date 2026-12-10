@@ -1,7 +1,7 @@
 /**
  * @file demLoader.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -9,11 +9,11 @@
  *
  * @description
  * Loads pre-baked z14/z13 elevation grids or fetches live AWS Terrarium PNG tiles cached in
- * IndexedDB, bicubically resamples elevation heights onto a dense metric grid, and provides
- * bicubic Catmull-Rom interpolation plus Porto ground-control-point analytical fallback.
+ * IndexedDB using OffscreenCanvas in Web Workers, bicubically resamples elevation heights onto
+ * a dense metric grid, and provides Catmull-Rom interpolation plus analytical fallback.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 10/12/2026
  */
 // ---------- IMPORTS
 import {
@@ -141,10 +141,18 @@ async function fetchTerrariumTileHeights(
   }
   const blob = await resp.blob();
   const bitmap = await createImageBitmap(blob);
-  const canvas = document.createElement('canvas');
+
+  const canvas =
+    typeof OffscreenCanvas !== 'undefined'
+      ? new OffscreenCanvas(TILE_SIZE, TILE_SIZE)
+      : document.createElement('canvas');
   canvas.width = TILE_SIZE;
   canvas.height = TILE_SIZE;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }) as
+    | CanvasRenderingContext2D
+    | OffscreenCanvasRenderingContext2D
+    | null;
   if (!ctx) {
     bitmap.close();
     throw new Error('Failed to create 2D canvas context');

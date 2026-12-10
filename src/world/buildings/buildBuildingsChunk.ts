@@ -1,27 +1,39 @@
 /**
  * @file buildBuildingsChunk.ts
  *
- * @version 1.0.0
+ * @version 2.0.0
  * @author BleckWolf25
  * @license MIT
  *
- * @summary Building batch mesh builders with cross-chunk deduplication, part suppression, and skirt grounding.
+ * @summary Building batch mesh builders with cross-chunk deduplication, 4x3 sector culling, and skirt grounding.
  *
  * @description
  * Prepares OSM building and building:part footprints, globally registers all building:parts
  * prior to filtering parent outlines across tile borders, deduplicates canonical IDs and
- * overlapping geometry, enforces strict min-footprint foundation skirt margins below terrain,
- * and constructs textured Three.js building meshes.
+ * overlapping geometry, routes emitted meshes into a 4x3 spatial sector grid for Three.js
+ * frustum/shadow culling, disables shadow casting on buried foundations/plinths, and exposes
+ * pure transferable buffer builders for Web Worker offloading.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 10/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import { cleanAndSimplifyRingXZ, computeBBox2D } from '../../geo/polygon2d.ts';
-import { ensureCCW2D, ensureCW2D, polygonCentroid2D, polygonSignedArea2D, type Point2D } from '../../geo/projection.ts';
+import {
+  ensureCCW2D,
+  ensureCW2D,
+  getWorldBoundsXZ,
+  polygonCentroid2D,
+  polygonSignedArea2D,
+  type Point2D,
+} from '../../geo/projection.ts';
 import { isBuildingBlockedByLandmark } from '../../landmarks/landmarkRegistry.ts';
-import { BatchArrays } from '../geometry/meshBatch.ts';
+import {
+  BatchArrays,
+  buildGeometryFromRawBuffers,
+  type RawGeometryBuffers,
+} from '../geometry/meshBatch.ts';
 import type { CityMaterials } from '../materials.ts';
 import type { NormalizedOsmChunk, OsmBuilding } from '../osmFetcher.ts';
 import type { TerrainSystem } from '../terrain.ts';
@@ -35,6 +47,11 @@ import {
 } from './styles.ts';
 import { emitBuildingWalls, emitOpenCanopy } from './walls.ts';
 
+// ---------- CONSTANTS
+
+const SECTOR_COLS = 4;
+const SECTOR_ROWS = 3;
+
 // ---------- TYPES
 
 export interface BuildingsChunkResult {
@@ -43,7 +60,39 @@ export interface BuildingsChunkResult {
   skippedDuplicates: number;
 }
 
+export interface BuildingSectorBuffers {
+  sectorKey: string;
+  foundations: RawGeometryBuffers | null;
+  plinths: RawGeometryBuffers | null;
+  historic: RawGeometryBuffers | null;
+  azulejo: RawGeometryBuffers | null;
+  modern: RawGeometryBuffers | null;
+  roofs: RawGeometryBuffers | null;
+}
+
+export interface CityBuildingsBufferResult {
+  sectors: BuildingSectorBuffers[];
+  count: number;
+  skippedDuplicates: number;
+}
+
+interface SectorBatches {
+  foundations: BatchArrays;
+  plinths: BatchArrays;
+  historic: BatchArrays;
+  azulejo: BatchArrays;
+  modern: BatchArrays;
+  roofs: BatchArrays;
+}
+
 // ---------- HELPER FUNCTIONS
+
+function getSectorKey(x: number, z: number): string {
+  const b = getWorldBoundsXZ();
+  const c = Math.max(0, Math.min(SECTOR_COLS - 1, Math.floor(((x - b.minX) / b.width) * SECTOR_COLS)));
+  const r = Math.max(0, Math.min(SECTOR_ROWS - 1, Math.floor(((z - b.minZ) / b.depth) * SECTOR_ROWS)));
+  return `${c}_${r}`;
+}
 
 function canonicalBuildingKey(b: OsmBuilding, isPart: boolean): string {
   if (b.osmType && b.osmId !== undefined) {
@@ -111,26 +160,18 @@ function prepareEntries(
   return out;
 }
 
-function emitPreparedBuildings(
+function emitPreparedBuildingsToSectors(
   prepParts: PreparedPoly[],
   prepBuildings: PreparedPoly[],
   terrain: TerrainSystem,
-  materials: CityMaterials,
   spatialDedupe: BuildingSpatialDedupe,
-  duplicateCounter: { count: number }
-): BuildingsChunkResult {
-  const foundationWalls = new BatchArrays();
-  const plinthWalls = new BatchArrays();
-  const historicWalls = new BatchArrays();
-  const azulejoWalls = new BatchArrays();
-  const modernWalls = new BatchArrays();
-  const roofs = new BatchArrays();
-
+  duplicateCounter: { count: number },
+  sectorized: boolean
+): CityBuildingsBufferResult {
   for (let p = 0; p < prepParts.length; p++) {
     spatialDedupe.registerPart(prepParts[p]);
   }
 
-  // Sort larger buildings first so canonical shells win deterministic overlap checks
   const sortedBuildings = prepBuildings.slice().sort((a, b) => b.area - a.area);
   const filteredBuildings: PreparedPoly[] = [];
 
@@ -150,6 +191,24 @@ function emitPreparedBuildings(
     }
     filteredBuildings.push(b);
   }
+
+  const sectorMap = new Map<string, SectorBatches>();
+  const getSector = (x: number, z: number): SectorBatches => {
+    const k = sectorized ? getSectorKey(x, z) : 'all';
+    let s = sectorMap.get(k);
+    if (!s) {
+      s = {
+        foundations: new BatchArrays(),
+        plinths: new BatchArrays(),
+        historic: new BatchArrays(),
+        azulejo: new BatchArrays(),
+        modern: new BatchArrays(),
+        roofs: new BatchArrays(),
+      };
+      sectorMap.set(k, s);
+    }
+    return s;
+  };
 
   const finalEntries: Array<{ entry: PreparedPoly; isPart: boolean }> = [
     ...filteredBuildings.map((entry) => ({ entry, isPart: false })),
@@ -177,7 +236,6 @@ function emitPreparedBuildings(
     const height = dims.wallHeight;
     const extraOffset = dims.minHeight;
 
-    // Ground-level buildings & parts extend strictly below minGround with slope-scaled safety margin
     const slopeSpan = Math.max(0, maxGround - minGround);
     const safetyMargin = Math.max(2.5, slopeSpan * 0.3 + 2.0);
     let baseY = extraOffset > 0 ? fp.mean + extraOffset : minGround - safetyMargin;
@@ -194,7 +252,6 @@ function emitPreparedBuildings(
         if (eaveY <= parentShell.eaveY + 0.6 && extraOffset === 0) {
           continue;
         }
-        // Only elevated min_height parts stack onto parent roofs; ground parts stay anchored to terrain
         if (extraOffset > 0 && baseY < parentShell.eaveY) {
           baseY = Math.max(baseY, parentShell.eaveY - 0.35);
         }
@@ -204,23 +261,24 @@ function emitPreparedBuildings(
     }
 
     const style = chooseBuildingStyle(tags, cx2, czWorld, height, seed, outer, holes2D, area);
+    const sec = getSector(cx2, czWorld);
 
     if (tags.building === 'roof') {
-      emitOpenCanopy(foundationWalls, roofs, outer, holes2D, entry.centroid, minGround, eaveY, style);
+      emitOpenCanopy(sec.foundations, sec.roofs, outer, holes2D, entry.centroid, minGround, eaveY, style);
       count++;
       continue;
     }
 
     const upperBatch =
       style.facadeKind === 'modern'
-        ? modernWalls
+        ? sec.modern
         : style.facadeKind === 'azulejo'
-          ? azulejoWalls
-          : historicWalls;
+          ? sec.azulejo
+          : sec.historic;
 
     emitBuildingWalls(
-      foundationWalls,
-      plinthWalls,
+      sec.foundations,
+      sec.plinths,
       upperBatch,
       outer,
       holes2D,
@@ -233,8 +291,8 @@ function emitPreparedBuildings(
     );
 
     emitBuildingRoof(
-      foundationWalls,
-      roofs,
+      sec.foundations,
+      sec.roofs,
       outer,
       holes2D,
       entry.centroid,
@@ -249,29 +307,49 @@ function emitPreparedBuildings(
     count++;
   }
 
-  const group = new THREE.Group();
-  const batches: Array<[THREE.BufferGeometry | null, THREE.Material, string]> = [
-    [foundationWalls.toGeometry(), materials.osmFoundationGranite, 'osm-foundations'],
-    [plinthWalls.toGeometry(), materials.osmPlinthGranite, 'osm-plinths'],
-    [historicWalls.toGeometry(), materials.osmFacadeHistoric, 'osm-historic'],
-    [azulejoWalls.toGeometry(), materials.osmFacadeAzulejo, 'osm-azulejo'],
-    [modernWalls.toGeometry(), materials.osmFacadeModern, 'osm-modern'],
-    [roofs.toGeometry(), materials.buildingRoofs, 'osm-roofs'],
-  ];
-
-  for (const [geom, mat, name] of batches) {
-    if (!geom) continue;
-    const mesh = new THREE.Mesh(geom, mat);
-    mesh.name = name;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
+  const sectors: BuildingSectorBuffers[] = [];
+  for (const [sectorKey, s] of sectorMap.entries()) {
+    sectors.push({
+      sectorKey,
+      foundations: s.foundations.toBufferData(),
+      plinths: s.plinths.toBufferData(),
+      historic: s.historic.toBufferData(),
+      azulejo: s.azulejo.toBufferData(),
+      modern: s.modern.toBufferData(),
+      roofs: s.roofs.toBufferData(),
+    });
   }
 
-  return { group, count, skippedDuplicates: duplicateCounter.count };
+  return { sectors, count, skippedDuplicates: duplicateCounter.count };
 }
 
 // ---------- PUBLIC API / EXPORTS
+
+export function assembleBuildingSectorsFromBuffers(
+  result: CityBuildingsBufferResult,
+  materials: CityMaterials
+): BuildingsChunkResult {
+  const group = new THREE.Group();
+  for (const sec of result.sectors) {
+    const specs: Array<[RawGeometryBuffers | null, THREE.Material, string, boolean]> = [
+      [sec.foundations, materials.osmFoundationGranite, `osm-foundations-${sec.sectorKey}`, false],
+      [sec.plinths, materials.osmPlinthGranite, `osm-plinths-${sec.sectorKey}`, false],
+      [sec.historic, materials.osmFacadeHistoric, `osm-historic-${sec.sectorKey}`, true],
+      [sec.azulejo, materials.osmFacadeAzulejo, `osm-azulejo-${sec.sectorKey}`, true],
+      [sec.modern, materials.osmFacadeModern, `osm-modern-${sec.sectorKey}`, true],
+      [sec.roofs, materials.buildingRoofs, `osm-roofs-${sec.sectorKey}`, true],
+    ];
+    for (const [raw, mat, name, castShadow] of specs) {
+      if (!raw) continue;
+      const mesh = new THREE.Mesh(buildGeometryFromRawBuffers(raw), mat);
+      mesh.name = name;
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+  }
+  return { group, count: result.count, skippedDuplicates: result.skippedDuplicates };
+}
 
 export function buildBuildingsChunk(
   buildings: OsmBuilding[],
@@ -290,15 +368,22 @@ export function buildBuildingsChunk(
   }
   const prepParts = prepareEntries(buildingParts, seenIds, consumedOutlineWayIds, true, duplicateCounter);
   const prepBuildings = prepareEntries(buildings, seenIds, consumedOutlineWayIds, false, duplicateCounter);
-  return emitPreparedBuildings(prepParts, prepBuildings, terrain, materials, spatialDedupe, duplicateCounter);
+  const bufRes = emitPreparedBuildingsToSectors(
+    prepParts,
+    prepBuildings,
+    terrain,
+    spatialDedupe,
+    duplicateCounter,
+    false
+  );
+  return assembleBuildingSectorsFromBuffers(bufRes, materials);
 }
 
-export async function buildMergedCityBuildings(
+export async function buildCityBuildingsBuffers(
   chunks: NormalizedOsmChunk[],
   terrain: TerrainSystem,
-  materials: CityMaterials,
   onYield?: () => Promise<void>
-): Promise<BuildingsChunkResult> {
+): Promise<CityBuildingsBufferResult> {
   const seenIds = new Set<string>();
   const consumedOutlineWayIds = new Set<number>();
   const duplicateCounter = { count: 0 };
@@ -325,5 +410,22 @@ export async function buildMergedCityBuildings(
   if (onYield) await onYield();
 
   const spatialDedupe = new BuildingSpatialDedupe();
-  return emitPreparedBuildings(prepParts, prepBuildings, terrain, materials, spatialDedupe, duplicateCounter);
+  return emitPreparedBuildingsToSectors(
+    prepParts,
+    prepBuildings,
+    terrain,
+    spatialDedupe,
+    duplicateCounter,
+    true
+  );
+}
+
+export async function buildMergedCityBuildings(
+  chunks: NormalizedOsmChunk[],
+  terrain: TerrainSystem,
+  materials: CityMaterials,
+  onYield?: () => Promise<void>
+): Promise<BuildingsChunkResult> {
+  const bufRes = await buildCityBuildingsBuffers(chunks, terrain, onYield);
+  return assembleBuildingSectorsFromBuffers(bufRes, materials);
 }

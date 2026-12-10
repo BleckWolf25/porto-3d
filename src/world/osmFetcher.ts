@@ -1,7 +1,7 @@
 /**
  * @file osmFetcher.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -9,10 +9,11 @@
  *
  * @description
  * Orchestrates tile fetching across local pre-baked static chunks, IndexedDB persistence, and
- * rotating Overpass API mirrors with exponential backoff retries.
+ * rotating Overpass API mirrors with exponential backoff retries. Supports explicit baseUrl for
+ * Web Worker execution.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 10/12/2026
  */
 // ---------- IMPORTS
 import type { ChunkBounds } from '../geo/projection.ts';
@@ -48,9 +49,11 @@ export type {
   OsmWater,
 } from './osm/types.ts';
 
-export async function fetchOsmChunk(chunk: ChunkBounds): Promise<NormalizedOsmChunk> {
+export async function fetchOsmChunk(chunk: ChunkBounds, baseUrl = ''): Promise<NormalizedOsmChunk> {
   try {
-    const prebaked = await fetch(`/data/chunks/${chunk.id}.json`, { signal: AbortSignal.timeout(2500) });
+    const prebaked = await fetch(`${baseUrl}/data/chunks/${chunk.id}.json`, {
+      signal: AbortSignal.timeout(2500),
+    });
     if (prebaked.ok) {
       const json = (await prebaked.json()) as NormalizedOsmChunk;
       if (hasChunkContent(chunk, json)) {

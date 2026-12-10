@@ -1,7 +1,7 @@
 /**
  * @file terrain.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -9,12 +9,11 @@
  *
  * @description
  * Orchestrates Terrarium DEM ingestion, ground-control-point residual blending, Douro channel and
- * stitched OSM water polygon clamping (strictly submerging terrain beneath water polygons),
- * smooth landmark pads, high-density footprint min/max/mean queries across vertices, edges, and
- * interior samples, and live mesh geometry refresh.
+ * stitched OSM water polygon clamping, spatially indexed landmark pads, adaptive footprint
+ * sampling, worker surface hydration, and live mesh geometry refresh.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 10/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -29,7 +28,14 @@ import {
   tryLoadPrebakedDem,
   type GroundControlPoint,
 } from './terrain/demLoader.ts';
-import { applyLandmarkPads, buildLandmarkPads, type LandmarkPad } from './terrain/pads.ts';
+import {
+  applyLandmarkPads,
+  applyLandmarkPadsIndexed,
+  buildLandmarkPads,
+  createPadSpatialIndex,
+  type LandmarkPad,
+  type PadSpatialIndex,
+} from './terrain/pads.ts';
 import {
   SURFACE_CELL,
   buildTerrainInnerGeometry,
@@ -57,6 +63,16 @@ export interface FootprintStats {
   waterFraction: number;
 }
 
+export interface HydrateSurfacePayload {
+  gridCols: number;
+  gridRows: number;
+  demGrid: Float32Array | null;
+  sourceLabel: string;
+  surfaceCols: number;
+  surfaceRows: number;
+  surface: Float32Array;
+}
+
 // ---------- PUBLIC API / EXPORTS
 
 export class TerrainSystem {
@@ -73,6 +89,7 @@ export class TerrainSystem {
   private surfaceZ0 = 0;
 
   private pads: LandmarkPad[] = [];
+  private padIndex: PadSpatialIndex | null = null;
   private gcpResiduals: number[] = [];
   private gcpXZ: Array<{ x: number; z: number }> = GROUND_CONTROL_POINTS.map((g) => lonLatToXZ(g.lon, g.lat));
   private waterPolygonTester: ((x: number, z: number) => boolean) | null = null;
@@ -83,14 +100,36 @@ export class TerrainSystem {
     this.surfaceZ0 = this.bounds.minZ;
   }
 
-  public async init(onStatus?: (label: string) => void): Promise<void> {
-    await this.loadDem(onStatus);
+  public async init(onStatus?: (label: string) => void, baseUrl = ''): Promise<void> {
+    await this.loadDem(onStatus, baseUrl);
     await this.buildSurface();
     onStatus?.(`${this.sourceLabel}, ${SURFACE_CELL} m unified surface`);
   }
 
-  private async loadDem(onStatus?: (label: string) => void): Promise<void> {
-    const z14 = await tryLoadPrebakedDem('/data/dem-z14.json', 'Terrarium DEM (pre-baked z14)');
+  public hydrateSurface(payload: HydrateSurfacePayload): void {
+    this.gridCols = payload.gridCols;
+    this.gridRows = payload.gridRows;
+    this.demGrid = payload.demGrid;
+    this.sourceLabel = payload.sourceLabel;
+    this.surfaceCols = payload.surfaceCols;
+    this.surfaceRows = payload.surfaceRows;
+    this.surface = payload.surface;
+    this.gcpResiduals = GROUND_CONTROL_POINTS.map(
+      (g, i) => g.elevation - this.sampleRawDem(this.gcpXZ[i].x, this.gcpXZ[i].z)
+    );
+    this.pads = buildLandmarkPads((x, z) => this.naturalHeight(x, z));
+    this.padIndex = createPadSpatialIndex(this.pads);
+  }
+
+  public updateSurfaceArray(surface: Float32Array, terrainMesh: THREE.Group | null = null): void {
+    this.surface = surface;
+    if (terrainMesh) {
+      refreshTerrainMeshGeometry(terrainMesh, this.createSurfaceView());
+    }
+  }
+
+  private async loadDem(onStatus?: (label: string) => void, baseUrl = ''): Promise<void> {
+    const z14 = await tryLoadPrebakedDem(`${baseUrl}/data/dem-z14.json`, 'Terrarium DEM (pre-baked z14)');
     if (z14) {
       this.gridCols = z14.cols;
       this.gridRows = z14.rows;
@@ -100,7 +139,7 @@ export class TerrainSystem {
       return;
     }
 
-    const z13 = await tryLoadPrebakedDem('/data/dem-z13.json', 'Terrarium DEM (pre-baked z13)');
+    const z13 = await tryLoadPrebakedDem(`${baseUrl}/data/dem-z13.json`, 'Terrarium DEM (pre-baked z13)');
     if (z13) {
       this.gridCols = z13.cols;
       this.gridRows = z13.rows;
@@ -162,7 +201,6 @@ export class TerrainSystem {
     }
 
     const rawH = this.correctedDem(x, z);
-    // Preserve natural low estuary shoreline while guarding inland DEM void spikes far from water
     let demH = channel.signedDist > 140 ? Math.max(0.5, rawH) : Math.max(0.15, rawH);
 
     const distSerra = Math.hypot(x - SERRA_PILAR_XZ.x, z - SERRA_PILAR_XZ.z);
@@ -196,9 +234,15 @@ export class TerrainSystem {
 
   public computeHeight(x: number, z: number): number {
     if (this.waterPolygonTester?.(x, z)) {
-      return Math.min(WATER_CLAMP_DEPTH_M, applyLandmarkPads(this.pads, x, z, WATER_CLAMP_DEPTH_M));
+      const clamped = this.padIndex
+        ? applyLandmarkPadsIndexed(this.padIndex, x, z, WATER_CLAMP_DEPTH_M)
+        : applyLandmarkPads(this.pads, x, z, WATER_CLAMP_DEPTH_M);
+      return Math.min(WATER_CLAMP_DEPTH_M, clamped);
     }
-    return applyLandmarkPads(this.pads, x, z, this.naturalHeight(x, z));
+    const nat = this.naturalHeight(x, z);
+    return this.padIndex
+      ? applyLandmarkPadsIndexed(this.padIndex, x, z, nat)
+      : applyLandmarkPads(this.pads, x, z, nat);
   }
 
   public async buildSurface(): Promise<void> {
@@ -206,6 +250,7 @@ export class TerrainSystem {
       (g, i) => g.elevation - this.sampleRawDem(this.gcpXZ[i].x, this.gcpXZ[i].z)
     );
     this.pads = buildLandmarkPads((x, z) => this.naturalHeight(x, z));
+    this.padIndex = createPadSpatialIndex(this.pads);
 
     const cols = Math.ceil(this.bounds.width / SURFACE_CELL / 4) * 4 + 1;
     const rows = Math.ceil(this.bounds.depth / SURFACE_CELL / 4) * 4 + 1;
@@ -292,7 +337,7 @@ export class TerrainSystem {
   public sampleFootprint(
     ring: Point2D[],
     holes2D: Point2D[][] = [],
-    maxSamples = 900
+    maxSamples = 120
   ): FootprintStats {
     let min = Infinity;
     let max = -Infinity;
@@ -325,7 +370,7 @@ export class TerrainSystem {
           if (a[1] > maxY) maxY = a[1];
         }
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const steps = Math.min(64, Math.max(2, Math.ceil(len / 1.5)));
+        const steps = Math.min(16, Math.max(1, Math.ceil(len / 3.0)));
         for (let s = 0; s < steps; s++) {
           const t = s / steps;
           take(a[0] + (b[0] - a[0]) * t, -(a[1] + (b[1] - a[1]) * t));
@@ -362,11 +407,14 @@ export class TerrainSystem {
 
     const w = Math.max(1, maxX - minX);
     const d = Math.max(1, maxY - minY);
-    const step = Math.min(2.5, Math.max(1.2, Math.sqrt((w * d) / Math.max(1, maxSamples - n))));
-    for (let y = minY + step * 0.5; y < maxY; y += step) {
-      for (let x = minX + step * 0.5; x < maxX; x += step) {
-        if (pointInPolygonWithHoles(x, y, ring, holes2D)) {
-          take(x, -y);
+    const targetSamples = Math.min(maxSamples, Math.max(12, Math.ceil((w * d) / 20)));
+    if (n < targetSamples) {
+      const step = Math.max(2.5, Math.sqrt((w * d) / Math.max(1, targetSamples - n)));
+      for (let y = minY + step * 0.5; y < maxY; y += step) {
+        for (let x = minX + step * 0.5; x < maxX; x += step) {
+          if (pointInPolygonWithHoles(x, y, ring, holes2D)) {
+            take(x, -y);
+          }
         }
       }
     }

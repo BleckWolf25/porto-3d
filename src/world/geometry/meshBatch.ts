@@ -1,19 +1,19 @@
 /**
  * @file meshBatch.ts
  *
- * @version 1.0.0
+ * @version 2.0.0
  * @author BleckWolf25
  * @license MIT
  *
- * @summary Indexed/non-indexed triangle and terrain-conformed ribbon geometry batch accumulators.
+ * @summary Growable Float32Array triangle and terrain-conformed ribbon geometry batch accumulators.
  *
  * @description
- * Collects per-chunk and city-wide merged building triangles (with solid or per-vertex gradient
- * colors), sloped terrain-conformed road/rail ribbons with true slope normals and cross-slope
- * embankment skirts, and retaining wall segments into GPU-ready THREE.BufferGeometry instances.
+ * Collects per-sector building triangles and terrain-conformed road/park ribbons directly into
+ * exponentially growing Float32Array buffers, exposing both Transferable raw buffers for Web
+ * Worker offloading and direct THREE.BufferGeometry assembly.
  *
- * @since 09/12/2026
- * @updated 09/12/2026
+ * @since 09/12/2026demLoader
+ * @updated 10/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -26,13 +26,71 @@ export interface Point3D {
   z: number;
 }
 
+export interface RawGeometryBuffers {
+  pos: Float32Array;
+  norm: Float32Array;
+  uv: Float32Array | null;
+  col: Float32Array;
+}
+
+class TypedFloatBuffer {
+  public data: Float32Array;
+  public length = 0;
+
+  constructor(initialCapacity = 1024) {
+    this.data = new Float32Array(initialCapacity);
+  }
+
+  public ensure(extra: number): number {
+    const idx = this.length;
+    const needed = idx + extra;
+    if (needed > this.data.length) {
+      let nextCap = Math.max(256, this.data.length);
+      while (nextCap < needed) nextCap *= 2;
+      const next = new Float32Array(nextCap);
+      next.set(this.data.subarray(0, idx));
+      this.data = next;
+    }
+    this.length = needed;
+    return idx;
+  }
+
+  public toTrimmed(): Float32Array {
+    return this.data.slice(0, this.length);
+  }
+}
+
+export function buildGeometryFromRawBuffers(raw: RawGeometryBuffers): THREE.BufferGeometry {
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(raw.pos, 3));
+  geom.setAttribute('normal', new THREE.BufferAttribute(raw.norm, 3));
+  if (raw.uv) {
+    geom.setAttribute('uv', new THREE.BufferAttribute(raw.uv, 2));
+  }
+  geom.setAttribute('color', new THREE.BufferAttribute(raw.col, 3));
+  geom.computeBoundingSphere();
+  return geom;
+}
+
+export function collectTransferables(buffers: Array<RawGeometryBuffers | null | undefined>, out: Transferable[]): void {
+  for (const b of buffers) {
+    if (!b) continue;
+    out.push(b.pos.buffer, b.norm.buffer, b.col.buffer);
+    if (b.uv) out.push(b.uv.buffer);
+  }
+}
+
 // ---------- PUBLIC API / EXPORTS
 
 export class BatchArrays {
-  public pos: number[] = [];
-  public norm: number[] = [];
-  public uv: number[] = [];
-  public col: number[] = [];
+  private posBuf = new TypedFloatBuffer(4096);
+  private normBuf = new TypedFloatBuffer(4096);
+  private uvBuf = new TypedFloatBuffer(2048);
+  private colBuf = new TypedFloatBuffer(4096);
+
+  public get vertexFloatCount(): number {
+    return this.posBuf.length;
+  }
 
   public pushTri(
     ax: number,
@@ -52,26 +110,7 @@ export class BatchArrays {
     v2: number,
     color: THREE.Color
   ): void {
-    this.pushTriVertColors(
-      ax,
-      ay,
-      az,
-      bx,
-      by,
-      bz,
-      cx,
-      cy,
-      cz,
-      u0,
-      v0,
-      u1,
-      v1,
-      u2,
-      v2,
-      color,
-      color,
-      color
-    );
+    this.pushTriVertColors(ax, ay, az, bx, by, bz, cx, cy, cz, u0, v0, u1, v1, u2, v2, color, color, color);
   }
 
   public pushTriVertColors(
@@ -109,46 +148,98 @@ export class BatchArrays {
     ny /= len;
     nz /= len;
 
-    this.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-    this.norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
-    this.uv.push(u0, v0, u1, v1, u2, v2);
-    this.col.push(cA.r, cA.g, cA.b, cB.r, cB.g, cB.b, cC.r, cC.g, cC.b);
+    const pIdx = this.posBuf.ensure(9);
+    const p = this.posBuf.data;
+    p[pIdx] = ax; p[pIdx + 1] = ay; p[pIdx + 2] = az;
+    p[pIdx + 3] = bx; p[pIdx + 4] = by; p[pIdx + 5] = bz;
+    p[pIdx + 6] = cx; p[pIdx + 7] = cy; p[pIdx + 8] = cz;
+
+    const nIdx = this.normBuf.ensure(9);
+    const n = this.normBuf.data;
+    n[nIdx] = nx; n[nIdx + 1] = ny; n[nIdx + 2] = nz;
+    n[nIdx + 3] = nx; n[nIdx + 4] = ny; n[nIdx + 5] = nz;
+    n[nIdx + 6] = nx; n[nIdx + 7] = ny; n[nIdx + 8] = nz;
+
+    const uIdx = this.uvBuf.ensure(6);
+    const u = this.uvBuf.data;
+    u[uIdx] = u0; u[uIdx + 1] = v0;
+    u[uIdx + 2] = u1; u[uIdx + 3] = v1;
+    u[uIdx + 4] = u2; u[uIdx + 5] = v2;
+
+    const cIdx = this.colBuf.ensure(9);
+    const c = this.colBuf.data;
+    c[cIdx] = cA.r; c[cIdx + 1] = cA.g; c[cIdx + 2] = cA.b;
+    c[cIdx + 3] = cB.r; c[cIdx + 4] = cB.g; c[cIdx + 5] = cB.b;
+    c[cIdx + 6] = cC.r; c[cIdx + 7] = cC.g; c[cIdx + 8] = cC.b;
+  }
+
+  public toBufferData(): RawGeometryBuffers | null {
+    if (this.posBuf.length === 0) return null;
+    return {
+      pos: this.posBuf.toTrimmed(),
+      norm: this.normBuf.toTrimmed(),
+      uv: this.uvBuf.toTrimmed(),
+      col: this.colBuf.toTrimmed(),
+    };
   }
 
   public toGeometry(): THREE.BufferGeometry | null {
-    if (this.pos.length === 0) return null;
-    const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    geom.setAttribute('normal', new THREE.Float32BufferAttribute(this.norm, 3));
-    geom.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    geom.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    geom.computeBoundingSphere();
-    return geom;
+    const raw = this.toBufferData();
+    return raw ? buildGeometryFromRawBuffers(raw) : null;
   }
 }
 
 export class RibbonArrays {
-  public pos: number[] = [];
-  public norm: number[] = [];
-  public uv: number[] = [];
-  public col: number[] = [];
+  private posBuf = new TypedFloatBuffer(4096);
+  private normBuf = new TypedFloatBuffer(4096);
+  private uvBuf = new TypedFloatBuffer(2048);
+  private colBuf = new TypedFloatBuffer(4096);
+
+  public pushRawTri(
+    ax: number, ay: number, az: number,
+    bx: number, by: number, bz: number,
+    cx: number, cy: number, cz: number,
+    nx: number, ny: number, nz: number,
+    color: THREE.Color,
+    u0 = 0, v0 = 0, u1 = 0, v1 = 0, u2 = 0, v2 = 0,
+    includeUv = false
+  ): void {
+    const pIdx = this.posBuf.ensure(9);
+    const p = this.posBuf.data;
+    p[pIdx] = ax; p[pIdx + 1] = ay; p[pIdx + 2] = az;
+    p[pIdx + 3] = bx; p[pIdx + 4] = by; p[pIdx + 5] = bz;
+    p[pIdx + 6] = cx; p[pIdx + 7] = cy; p[pIdx + 8] = cz;
+
+    const nIdx = this.normBuf.ensure(9);
+    const n = this.normBuf.data;
+    n[nIdx] = nx; n[nIdx + 1] = ny; n[nIdx + 2] = nz;
+    n[nIdx + 3] = nx; n[nIdx + 4] = ny; n[nIdx + 5] = nz;
+    n[nIdx + 6] = nx; n[nIdx + 7] = ny; n[nIdx + 8] = nz;
+
+    const cIdx = this.colBuf.ensure(9);
+    const c = this.colBuf.data;
+    for (let k = 0; k < 9; k += 3) {
+      c[cIdx + k] = color.r;
+      c[cIdx + k + 1] = color.g;
+      c[cIdx + k + 2] = color.b;
+    }
+
+    if (includeUv) {
+      const uIdx = this.uvBuf.ensure(6);
+      const u = this.uvBuf.data;
+      u[uIdx] = u0; u[uIdx + 1] = v0;
+      u[uIdx + 2] = u1; u[uIdx + 3] = v1;
+      u[uIdx + 4] = u2; u[uIdx + 5] = v2;
+    }
+  }
 
   private pushTriangleWithNormal(
-    ax: number,
-    ay: number,
-    az: number,
-    bx: number,
-    by: number,
-    bz: number,
-    cx: number,
-    cy: number,
-    cz: number,
-    u0: number,
-    v0: number,
-    u1: number,
-    v1: number,
-    u2: number,
-    v2: number,
+    ax: number, ay: number, az: number,
+    bx: number, by: number, bz: number,
+    cx: number, cy: number, cz: number,
+    u0: number, v0: number,
+    u1: number, v1: number,
+    u2: number, v2: number,
     color: THREE.Color,
     ensureUpward = false
   ): void {
@@ -168,19 +259,9 @@ export class RibbonArrays {
     nz /= len;
 
     if (ensureUpward && ny < 0) {
-      this.pos.push(ax, ay, az, cx, cy, cz, bx, by, bz);
-      this.uv.push(u0, v0, u2, v2, u1, v1);
-      nx = -nx;
-      ny = -ny;
-      nz = -nz;
+      this.pushRawTri(ax, ay, az, cx, cy, cz, bx, by, bz, -nx, -ny, -nz, color, u0, v0, u2, v2, u1, v1, true);
     } else {
-      this.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-      this.uv.push(u0, v0, u1, v1, u2, v2);
-    }
-
-    for (let k = 0; k < 3; k++) {
-      this.norm.push(nx, ny, nz);
-      this.col.push(color.r, color.g, color.b);
+      this.pushRawTri(ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz, color, u0, v0, u1, v1, u2, v2, true);
     }
   }
 
@@ -193,7 +274,6 @@ export class RibbonArrays {
 
     const nx = -dz / len;
     const nz = dx / len;
-
     const ax = p0.x + nx * halfW;
     const az = p0.z + nz * halfW;
     const bx = p0.x - nx * halfW;
@@ -205,7 +285,6 @@ export class RibbonArrays {
 
     const vLen = len * 0.08;
     const uSpan = halfW * 0.16;
-
     this.pushTriangleWithNormal(ax, p0.y, az, bx, p0.y, bz, cx, p1.y, cz, 0, 0, uSpan, 0, uSpan, vLen, color, true);
     this.pushTriangleWithNormal(ax, p0.y, az, cx, p1.y, cz, dxp, p1.y, dzp, 0, 0, uSpan, vLen, 0, vLen, color, true);
   }
@@ -226,7 +305,6 @@ export class RibbonArrays {
 
     const nx = -dz / len;
     const nz = dx / len;
-
     const ax = p0.x + nx * halfW;
     const az = p0.z + nz * halfW;
     const bx = p0.x - nx * halfW;
@@ -239,12 +317,10 @@ export class RibbonArrays {
     const hL0 = sampleElevation(ax, az);
     const hC0 = p0.y;
     const hR0 = sampleElevation(bx, bz);
-
     const hL1 = sampleElevation(dxp, dzp);
     const hC1 = p1.y;
     const hR1 = sampleElevation(cx, cz);
 
-    // Check midpoint cross-section so convex ridges cannot poke through the ribbon center
     const mx = (p0.x + p1.x) * 0.5;
     const mz = (p0.z + p1.z) * 0.5;
     const hML = sampleElevation(mx + nx * halfW, mz + nz * halfW);
@@ -306,26 +382,23 @@ export class RibbonArrays {
       const z0 = p0.z + nz * halfT * s;
       const x1 = p1.x + nx * halfT * s;
       const z1 = p1.z + nz * halfT * s;
-      this.pos.push(x0, y0, z0, x1, y0b, z1, x1, y1b, z1);
-      this.pos.push(x0, y0, z0, x1, y1b, z1, x0, y1, z0);
-      this.uv.push(0, 0, len * 0.1, 0, len * 0.1, 1, 0, 0, len * 0.1, 1, 0, 1);
-      for (let k = 0; k < 6; k++) {
-        this.norm.push(nx * s, 0, nz * s);
-        this.col.push(color.r, color.g, color.b);
-      }
+      this.pushRawTri(x0, y0, z0, x1, y0b, z1, x1, y1b, z1, nx * s, 0, nz * s, color, 0, 0, len * 0.1, 0, len * 0.1, 1, true);
+      this.pushRawTri(x0, y0, z0, x1, y1b, z1, x0, y1, z0, nx * s, 0, nz * s, color, 0, 0, len * 0.1, 1, 0, 1, true);
     }
   }
 
+  public toBufferData(includeUv = false): RawGeometryBuffers | null {
+    if (this.posBuf.length === 0) return null;
+    return {
+      pos: this.posBuf.toTrimmed(),
+      norm: this.normBuf.toTrimmed(),
+      uv: includeUv ? this.uvBuf.toTrimmed() : null,
+      col: this.colBuf.toTrimmed(),
+    };
+  }
+
   public toGeometry(includeUv = false): THREE.BufferGeometry | null {
-    if (this.pos.length === 0) return null;
-    const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    geom.setAttribute('normal', new THREE.Float32BufferAttribute(this.norm, 3));
-    if (includeUv) {
-      geom.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    }
-    geom.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    geom.computeBoundingSphere();
-    return geom;
+    const raw = this.toBufferData(includeUv);
+    return raw ? buildGeometryFromRawBuffers(raw) : null;
   }
 }
