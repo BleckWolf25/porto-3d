@@ -1,20 +1,19 @@
 /**
  * @file seCatedral.ts
  *
- * @version 2.0.0
+ * @version 2.1.0
  * @author BleckWolf25
  * @license MIT
  *
- * @summary Hand-modeled Sé Catedral do Porto, Nasoni Galilé, Cloister, Torre Medieval & Terreiro da Sé.
+ * @summary Hand-modeled Sé Catedral do Porto, Nasoni Galilé, Cloister, & Terreiro da Sé.
  *
  * @description
  * Builds the complete Romanesque-Gothic-Baroque cathedral complex anchored to terrain: Terreiro da Sé
- * balustraded granite plaza with Pelourinho spiral column, Vimara Peres equestrian monument, and
- * Torre Medieval with glazed Fernando Távora crown; twin-tower West facade with Baroque portal,
- * 12-spoke Romanesque rose window, open-through belfries, clock dial, balustrades, and ribbed
- * cupolas; basilica nave with flying buttresses and merlons; 5-bay arched Nasoni Galilé loggia;
- * white-plastered crossing lantern tower, transepts, domed apse chapel, chancel, Casa do Cabido,
- * and open-courtyard South Gothic cloister.
+ * balustraded granite plaza with Pelourinho spiral column and Vimara Peres equestrian monument;
+ * twin-tower West facade with Baroque portal, 12-spoke Romanesque rose window, open-through
+ * belfries, clock dial, balustrades, and ribbed cupolas; basilica nave with flying buttresses and
+ * merlons; 5-bay arched Nasoni Galilé loggia; white-plastered crossing lantern tower, transepts,
+ * domed apse chapel, chancel, Casa do Cabido, and open-courtyard South Gothic cloister.
  *
  * @since 09/12/2026
  * @updated 10/12/2026
@@ -43,7 +42,6 @@ interface CathedralPalette {
   roofClay: THREE.MeshStandardMaterial;
   plazaPaving: THREE.MeshStandardMaterial;
   windowGlass: THREE.MeshStandardMaterial;
-  skyGlass: THREE.MeshPhysicalMaterial;
   recessDark: THREE.MeshStandardMaterial;
   ironWork: THREE.Material;
   bronze: THREE.Material;
@@ -148,7 +146,6 @@ class CathedralBuilder {
     mesh.quaternion.setFromUnitVectors(V(0, 0, 1), dir.normalize());
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    // Keep beams batched unless angled along arbitrary pitch; flying buttress arches are few
     void bucket;
     this.root.add(mesh);
   }
@@ -266,10 +263,6 @@ function createPalette(m: CityMaterials): CathedralPalette {
   windowGlass.roughness = 0.28;
   windowGlass.metalness = 0.36;
 
-  const skyGlass = m.glass.clone();
-  skyGlass.color.set('#5e8599');
-  skyGlass.opacity = 0.85;
-
   const recessDark = new THREE.MeshStandardMaterial({
     color: '#1e1c1a',
     roughness: 0.92,
@@ -285,7 +278,6 @@ function createPalette(m: CityMaterials): CathedralPalette {
     roofClay,
     plazaPaving,
     windowGlass,
-    skyGlass,
     recessDark,
     ironWork: m.wroughtIron,
     bronze: m.bronze,
@@ -332,7 +324,6 @@ function createUrnFinialGeometry(): THREE.LatheGeometry {
 }
 
 function createMerlonGeometry(): THREE.BufferGeometry {
-  // Moorish-Romanesque beveled pyramid-capped granite merlon (width 0.78, height 1.25, depth 0.58)
   const shape = new THREE.Shape();
   shape.moveTo(-0.39, 0.0);
   shape.lineTo(0.39, 0.0);
@@ -653,21 +644,17 @@ function buildWestTowersAndFacade(b: CathedralBuilder, bellGeom: THREE.LatheGeom
     // Open-through Belfry Chamber (y = 22.8 .. 30.0)
     b.addBox(b.bodyBoxes, towerX, 23.1, tz, towerW, 0.7, towerW);
     b.addBox(b.bodyBoxes, towerX, 29.7, tz, towerW, 0.8, towerW);
-    b.addBox(b.darkBoxes, towerX, 26.2, tz, 1.8, 6.2, 1.8); // Inner stair core
+    b.addBox(b.darkBoxes, towerX, 26.2, tz, 1.8, 6.2, 1.8);
 
-    // West Face (-X): single tall arched belfry opening
     addTowerArchOpening(b, towerX, tz, -Math.PI / 2, 10.0, 22.8, 29.6, 3.6, 26.8, 0.65, 1.2, halfT);
-    // East Face (+X): single arched belfry opening
     addTowerArchOpening(b, towerX, tz, Math.PI / 2, 10.0, 22.8, 29.6, 3.4, 26.8, 0.85, 1.2, halfT);
 
-    // Outer Flank Face (North for North Tower, South for South Tower): 2 paired arched belfry openings
     const outerRot = isNorth ? Math.PI : 0;
     addTowerArchOpening(b, towerX - 2.3, tz, outerRot, 5.2, 22.8, 29.6, 2.05, 27.0, 0.75, 1.2, halfT);
     addTowerArchOpening(b, towerX + 2.3, tz, outerRot, 5.2, 22.8, 29.6, 2.05, 27.0, 0.75, 1.2, halfT);
-    // Inner Flank Face (facing central nave roof): solid masonry above 22.8 m
     b.addBox(b.bodyBoxes, towerX, 26.2, tz - zSide * (halfT - 0.55), towerW, 6.8, 1.1);
 
-    // North Tower: circular Clock Dial below paired arches on North face (input_file_13.png)
+    // North Tower: circular Clock Dial below paired arches on North face
     if (isNorth) {
       const bezel = new THREE.TorusGeometry(1.62, 0.18, 10, 24);
       b.addMesh(bezel, b.pal.graniteTrim, towerX, 19.6, tz - halfT - 0.08, outerRot);
@@ -675,7 +662,7 @@ function buildWestTowersAndFacade(b: CathedralBuilder, bellGeom: THREE.LatheGeom
       b.addMesh(dial, b.pal.clockDial, towerX, 19.6, tz - halfT - 0.11, outerRot, 0, false);
     }
 
-    // Hanging bronze bell visible in North Tower West belfry opening (input_file_11.jpeg)
+    // Hanging bronze bell visible in North Tower West belfry opening
     if (isNorth) {
       const bell = new THREE.Mesh(bellGeom, b.pal.bronze);
       bell.scale.set(0.95, 1.45, 0.95);
@@ -709,7 +696,6 @@ function buildWestTowersAndFacade(b: CathedralBuilder, bellGeom: THREE.LatheGeom
       }
     }
 
-    // Ribbed Baroque Stone Cupola + Octagonal Lantern + Iron Cross (y = 30.8 .. 38.2)
     b.addBox(b.bodyBoxes, towerX, balY + 0.55, tz, 7.6, 1.1, 7.6);
     const cupola = createCupolaGeometry(3.6, 3.6);
     b.addMesh(cupola, b.pal.graniteBody, towerX, balY + 1.05, tz);
@@ -746,29 +732,28 @@ function buildWestTowersAndFacade(b: CathedralBuilder, bellGeom: THREE.LatheGeom
     b.addMerlon(towerX - 4.45, 23.75, mz, Math.PI / 2, 1.0);
   }
 
-  // Deep Semicircular Relieving Arch & 12-Spoke Romanesque Rose Window (y = 14.0 .. 22.5)
+  // Semicircular Relieving Arch & 12-Spoke Romanesque Rose Window (clean stone spandrel, no square box)
   const westRot = -Math.PI / 2;
   const roseY = 17.8;
-  b.addFaceBox(b.recessBoxes, towerX, roseY, 0, westRot, 0, -0.4, 4.3, 6.8, 7.2, 0.4);
   const relievingArch = createArchRingGeometry(3.45, 4.35, 0.72);
   b.addMesh(relievingArch, b.pal.graniteTrim, towerX - 4.42, roseY + 0.1, 0, westRot);
 
   const roseBack = new THREE.Mesh(new THREE.CircleGeometry(2.65, 24), b.pal.windowGlass);
-  roseBack.position.set(towerX - 4.42, roseY, 0);
+  roseBack.position.set(towerX - 4.36, roseY, 0);
   roseBack.rotation.y = westRot;
   b.root.add(roseBack);
 
   const roseOuterRing = new THREE.TorusGeometry(2.72, 0.24, 10, 24);
-  b.addMesh(roseOuterRing, b.pal.graniteTrim, towerX - 4.46, roseY, 0, westRot);
+  b.addMesh(roseOuterRing, b.pal.graniteTrim, towerX - 4.42, roseY, 0, westRot);
   const roseInnerRing = new THREE.TorusGeometry(0.65, 0.14, 8, 16);
-  b.addMesh(roseInnerRing, b.pal.graniteTrim, towerX - 4.48, roseY, 0, westRot);
+  b.addMesh(roseInnerRing, b.pal.graniteTrim, towerX - 4.44, roseY, 0, westRot);
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * Math.PI * 2;
     b.struts.addCoords(
-      towerX - 4.48,
+      towerX - 4.44,
       roseY + Math.sin(a) * 0.65,
       Math.cos(a) * 0.65,
-      towerX - 4.48,
+      towerX - 4.44,
       roseY + Math.sin(a) * 2.65,
       Math.cos(a) * 2.65,
       0.085
@@ -786,14 +771,13 @@ function buildWestTowersAndFacade(b: CathedralBuilder, bellGeom: THREE.LatheGeom
     b.root.add(col);
   }
   b.addBox(b.trimBoxes, towerX - 4.85, 6.25, 0, 1.25, 0.72, 6.6);
-  // Projecting stone balcony balustrade + broken pediment volutes + Virgin statue niche
   b.addBox(b.trimBoxes, towerX - 5.15, 7.25, 0, 0.9, 0.26, 2.8);
   for (let i = 0; i < 4; i++) {
     b.addBaluster(towerX - 5.45, 6.6, -0.9 + i * 0.6, 0.65, 0.72);
   }
   b.addFaceBox(b.recessBoxes, towerX, 8.2, 0, westRot, 0, 1.7, 4.38, 1.45, 3.0, 0.38);
   b.addMesh(createArchRingGeometry(0.75, 1.08, 0.38), b.pal.graniteTrim, towerX - 4.52, 10.9, 0, westRot);
-  b.addBox(b.trimBoxes, towerX - 4.46, 9.5, 0, 0.42, 1.75, 0.55); // Virgin statue silhouette
+  b.addBox(b.trimBoxes, towerX - 4.46, 9.5, 0, 0.42, 1.75, 0.55);
   for (const sz of [-1, 1]) {
     const vol = createVoluteGeometry(1.75, 2.6, 0.48, sz > 0);
     b.addMesh(vol, b.pal.graniteTrim, towerX - 4.62, 6.65, sz * 1.1, westRot);
@@ -806,7 +790,6 @@ function buildNaveAislesAndGalile(b: CathedralBuilder): void {
   b.addBox(b.bodyBoxes, 2.5, 10.75, 0, 23.0, 21.5, 10.4);
   b.addBox(b.trimBoxes, 2.5, 21.65, 0, 23.2, 0.55, 10.8);
 
-  // Pitched gabled Nave Roof (y = 21.8 .. 24.8)
   const naveEaves: Array<[number, number]> = [
     [-9.2, 5.45],
     [14.2, 5.45],
@@ -821,7 +804,6 @@ function buildNaveAislesAndGalile(b: CathedralBuilder): void {
   ];
   b.addMesh(buildHippedRoofGeometry(naveEaves, naveRidge, 21.8, 24.8, 0.24), b.pal.naveRoof);
 
-  // Continuous crenellated granite merlons along North & South Nave eaves (input_file_13.png)
   for (const sz of [-1, 1]) {
     for (let mx = -8.0; mx <= 13.0; mx += 1.75) {
       b.addMerlon(mx, 21.85, sz * 5.2, 0, 0.96);
@@ -835,19 +817,6 @@ function buildNaveAislesAndGalile(b: CathedralBuilder): void {
     const zOut = sz > 0 ? 10.8 : -5.2;
     const yIn = sz > 0 ? 15.0 : 13.2;
     const yOut = sz > 0 ? 13.2 : 15.0;
-    const aisleEaves: Array<[number, number]> = [
-      [-9.0, zOut],
-      [14.0, zOut],
-      [14.0, zIn],
-      [-9.0, zIn],
-    ];
-    const aisleRidge: Array<[number, number]> = [
-      [-9.0, zOut],
-      [14.0, zOut],
-      [14.0, zIn],
-      [-9.0, zIn],
-    ];
-    // Build sloped aisle lean-to quad directly for exact inward slope
     const pos = new Float32Array([
       -9.0, yIn, zIn, 14.0, yIn, zIn, 14.0, yOut, zOut,
       -9.0, yIn, zIn, 14.0, yOut, zOut, -9.0, yOut, zOut,
@@ -858,18 +827,14 @@ function buildNaveAislesAndGalile(b: CathedralBuilder): void {
     gAisle.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     gAisle.computeVertexNormals();
     b.addMesh(gAisle, b.pal.naveRoof);
-    void aisleEaves;
-    void aisleRidge;
   }
 
   // 3. Four Pairs of Stepped Buttress Piers & Angled Flying Buttresses + Clerestory Windows
   const bayXs = [-4.2, 1.4, 7.0, 12.6];
   for (const bx of bayXs) {
     for (const sz of [-1, 1]) {
-      // Outer aisle pier topped with granite coping + merlon
       b.addBox(b.trimBoxes, bx, 7.4, sz * 11.15, 1.55, 14.8, 1.4);
       b.addMerlon(bx, 14.8, sz * 11.15, 0, 0.92);
-      // Angled granite flying-buttress arch spanning across aisle roof to upper nave wall
       b.addSpanBeam(
         b.bodyBoxes,
         V(bx, 14.2, sz * 10.9),
@@ -894,20 +859,16 @@ function buildNaveAislesAndGalile(b: CathedralBuilder): void {
   const gFrontZ = -15.6;
   const gFloorY = 1.8;
 
-  // Raised terrace podium + shadowed gallery floor & inner aisle backing
   b.addBox(b.darkBoxes, 2.5, -0.4, -13.2, 20.4, 4.4, 5.2);
   b.addBox(b.trimBoxes, 2.5, gFloorY - 0.15, -13.2, 20.6, 0.3, 5.4);
   b.addBox(b.recessBoxes, 2.5, 5.6, -10.95, 19.6, 7.4, 0.24);
 
-  // 5 Open Semicircular Arches along z = -15.6
   const nBays = 5;
-  const bayW = (gMaxX - gMinX) / nBays; // 4.0 m per bay
+  const bayW = (gMaxX - gMinX) / nBays;
   for (let i = 0; i < nBays; i++) {
     const cx = gMinX + (i + 0.5) * bayW;
     addTowerArchOpening(b, cx, gFrontZ + 0.45, galRot, bayW, gFloorY, 9.6, 2.7, 7.2, 0.0, 0.9, 0.45);
-    // Rusticated pilasters between bays
     b.addBox(b.trimBoxes, gMinX + i * bayW, 5.7, gFrontZ - 0.12, 0.72, 7.8, 0.42);
-    // Turned balustrades across the 4 outer bays (leaving central bay i === 2 open for stair)
     if (i !== 2) {
       b.addBox(b.trimBoxes, cx, gFloorY + 0.2, gFrontZ, 2.9, 0.4, 0.48);
       b.addBox(b.trimBoxes, cx, gFloorY + 1.35, gFrontZ, 2.9, 0.22, 0.48);
@@ -918,10 +879,8 @@ function buildNaveAislesAndGalile(b: CathedralBuilder): void {
   }
   b.addBox(b.trimBoxes, gMaxX, 5.7, gFrontZ - 0.12, 0.72, 7.8, 0.42);
 
-  // Galilé Baroque entablature cornice, roof balustrade, urns & scrolled central pediment gable
   b.addBox(b.trimBoxes, 2.5, 9.75, gFrontZ - 0.12, 20.8, 0.65, 1.1);
   b.addBox(b.trimBoxes, 2.5, 10.45, -13.2, 20.4, 0.8, 5.2);
-  // Sloped loggia roof joining back to aisle wall
   const galRoofPos = new Float32Array([
     gMinX, 11.8, -10.8, gMaxX, 11.8, -10.8, gMaxX, 10.5, gFrontZ + 0.2,
     gMinX, 11.8, -10.8, gMaxX, 10.5, gFrontZ + 0.2, gMinX, 10.5, gFrontZ + 0.2,
@@ -938,12 +897,10 @@ function buildNaveAislesAndGalile(b: CathedralBuilder): void {
     b.addBox(b.trimBoxes, px, 10.65, gFrontZ - 0.12, 0.7, 1.2, 0.6);
     b.addUrn(px, 11.25, gFrontZ - 0.12, 1.55, 0.45);
   }
-  // Ornate central scrolled pediment crest above middle arch
   b.addBox(b.trimBoxes, 2.5, 10.9, gFrontZ - 0.15, 3.6, 1.55, 0.55);
   b.addMesh(createArchRingGeometry(0.95, 1.45, 0.55), b.pal.graniteTrim, 2.5, 11.55, gFrontZ - 0.15, galRot);
   b.addUrn(2.5, 12.95, gFrontZ - 0.15, 1.35, 0.42);
 
-  // Central front granite staircase descending from Galilé to Terreiro da Sé (z = -15.6 .. -19.2)
   const gSteps = 7;
   const gRun = 3.6 / gSteps;
   const gRise = gFloorY / gSteps;
@@ -963,7 +920,6 @@ function buildCrossingTranseptsAndChancel(b: CathedralBuilder): void {
   b.addBox(b.darkBoxes, 18.3, -1.0, 0, 9.6, 4.0, 32.0);
   b.addBox(b.bodyBoxes, 18.3, 10.3, 0, 9.0, 20.6, 31.2);
   for (const sz of [-1, 1]) {
-    // Corner stepped granite buttresses with merlons on transept gables
     for (const sx of [-1, 1]) {
       const bx = 18.3 + sx * 4.25;
       const bz = sz * 15.65;
@@ -974,7 +930,6 @@ function buildCrossingTranseptsAndChancel(b: CathedralBuilder): void {
     addArchedWindow(b, 18.3, 0, 0, faceRot, 0, 14.5, 15.65, 2.4, 4.4);
   }
 
-  // Transept pitched terracotta/stone roofs
   const transEaves: Array<[number, number]> = [
     [13.6, 15.8],
     [23.0, 15.8],
@@ -997,7 +952,6 @@ function buildCrossingTranseptsAndChancel(b: CathedralBuilder): void {
     }
   }
   b.addBox(b.trimBoxes, 18.3, 29.35, 0, 9.3, 0.65, 9.3);
-  // Crenellated granite merlons ringing the crossing tower top (input_file_13.png)
   for (let i = 0; i < 6; i++) {
     const u = -3.8 + (i / 5) * 7.6;
     b.addMerlon(18.3 + u, 29.65, -4.35, 0, 0.88);
@@ -1005,7 +959,6 @@ function buildCrossingTranseptsAndChancel(b: CathedralBuilder): void {
     b.addMerlon(13.95, 29.65, u, Math.PI / 2, 0.88);
     b.addMerlon(22.65, 29.65, u, Math.PI / 2, 0.88);
   }
-  // Semicircular Gothic Lunette Windows with vertical mullions on North & South faces
   for (const sz of [-1, 1]) {
     const faceRot = sz > 0 ? 0 : Math.PI;
     const lz = sz * 4.42;
@@ -1021,7 +974,7 @@ function buildCrossingTranseptsAndChancel(b: CathedralBuilder): void {
     }
   }
 
-  // 3. North-East Rounded Apse Chapel (Absidíolo) with Terracotta Dome & Cupola (input_file_13.png)
+  // 3. North-East Rounded Apse Chapel (Absidíolo) with Terracotta Dome & Cupola
   const apseX = 23.6;
   const apseZ = -9.4;
   const apseBody = new THREE.Mesh(new THREE.CylinderGeometry(3.35, 3.45, 13.8, 18), b.pal.graniteBody);
@@ -1074,13 +1027,12 @@ function buildCloisterAndCasaDoCabido(b: CathedralBuilder): void {
   const cX1 = 26.5;
   const cZ0 = 11.0;
   const cZ1 = 33.0;
-  const gW = 4.8; // Gallery depth
+  const gW = 4.8;
   const courtX0 = cX0 + gW;
   const courtX1 = cX1 - gW;
   const courtZ0 = cZ0 + gW;
   const courtZ1 = cZ1 - gW;
 
-  // Ground plinth + open courtyard stone paving + central granite fountain
   b.addBox(b.darkBoxes, (cX0 + cX1) * 0.5, -1.6, (cZ0 + cZ1) * 0.5, cX1 - cX0 + 0.6, 3.2, cZ1 - cZ0 + 0.6);
   b.addBox(b.trimBoxes, (courtX0 + courtX1) * 0.5, 0.12, (courtZ0 + courtZ1) * 0.5, courtX1 - courtX0 + 0.8, 0.24, courtZ1 - courtZ0 + 0.8);
   const ftnBase = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.05, 0.65, 8), b.pal.graniteTrim);
@@ -1089,32 +1041,23 @@ function buildCloisterAndCasaDoCabido(b: CathedralBuilder): void {
   ftnShaft.position.set((courtX0 + courtX1) * 0.5, 1.5, (courtZ0 + courtZ1) * 0.5);
   b.root.add(ftnBase, ftnShaft);
 
-  // Outer Cloister Perimeter Walls (y = 0 .. 11.4)
   b.addBox(b.bodyBoxes, cX0 + 0.5, 5.7, (cZ0 + cZ1) * 0.5, 1.0, 11.4, cZ1 - cZ0);
   b.addBox(b.bodyBoxes, cX1 - 0.5, 5.7, (cZ0 + cZ1) * 0.5, 1.0, 11.4, cZ1 - cZ0);
   b.addBox(b.bodyBoxes, (cX0 + cX1) * 0.5, 5.7, cZ1 - 0.5, cX1 - cX0, 11.4, 1.0);
   b.addBox(b.bodyBoxes, (cX0 + cX1) * 0.5, 5.7, cZ0 + 0.5, cX1 - cX0, 11.4, 1.0);
 
-  // 4 Open Arched Gothic Cloister Courtyard Galleries (facing inward toward courtyard center)
-  const cxMid = (courtX0 + courtX1) * 0.5;
-  const czMid = (courtZ0 + courtZ1) * 0.5;
   const bayCount = 5;
   const spanX = (courtX1 - courtX0) / bayCount;
   const spanZ = (courtZ1 - courtZ0) / bayCount;
   for (let i = 0; i < bayCount; i++) {
     const bx = courtX0 + (i + 0.5) * spanX;
     const bz = courtZ0 + (i + 0.5) * spanZ;
-    // North courtyard gallery (facing +Z) & South courtyard gallery (facing -Z)
     addTowerArchOpening(b, bx, courtZ0, 0, spanX, 0.0, 8.8, spanX * 0.64, 6.2, 1.15, 0.65, 0.32);
     addTowerArchOpening(b, bx, courtZ1, Math.PI, spanX, 0.0, 8.8, spanX * 0.64, 6.2, 1.15, 0.65, 0.32);
-    // West courtyard gallery (facing +X) & East courtyard gallery (facing -X)
     addTowerArchOpening(b, courtX0, bz, Math.PI / 2, spanZ, 0.0, 8.8, spanZ * 0.64, 6.2, 1.15, 0.65, 0.32);
     addTowerArchOpening(b, courtX1, bz, -Math.PI / 2, spanZ, 0.0, 8.8, spanZ * 0.64, 6.2, 1.15, 0.65, 0.32);
   }
-  void cxMid;
-  void czMid;
 
-  // Inward-sloping terracotta cloister gallery roofs (outer y = 11.6 -> courtyard y = 8.9, open courtyard center!)
   const cloisterOuter: Array<[number, number]> = [
     [cX0 - 0.3, cZ1 + 0.3],
     [cX1 + 0.3, cZ1 + 0.3],
@@ -1163,46 +1106,20 @@ function buildTerreiroPlazaAndMonuments(b: CathedralBuilder): void {
   uv.needsUpdate = true;
   b.addMesh(deckGeom, b.pal.plazaPaving, -25.5, 0.05, -3.5, 0, 0, false);
 
-  // Plaza perimeter stone retaining parapet & balusters along West (-40.8) & North-West (-21.8)
+  // Continuous plaza perimeter granite parapet & balusters along West (-40.75) & North-West (-21.75)
   b.addBox(b.trimBoxes, -40.75, 0.65, -3.5, 0.6, 1.0, 36.6);
-  b.addBox(b.trimBoxes, -34.8, 0.65, -21.75, 12.2, 1.0, 0.6);
+  b.addBox(b.trimBoxes, -40.75, 2.08, -3.5, 0.65, 0.22, 36.6);
   for (let bz = -20.5; bz <= 13.5; bz += 1.6) {
     b.addBaluster(-40.75, 1.15, bz, 0.85, 0.78);
   }
-  b.addBox(b.trimBoxes, -40.75, 2.08, -3.5, 0.65, 0.22, 36.6);
 
-  // 2. Torre Medieval (Casa da Câmara / Torre de Dom Pedro Pitões, x = -24.5, z = -18.5, y = 0 .. 21.6)
-  const tmX = -24.5;
-  const tmZ = -18.5;
-  b.addBox(b.darkBoxes, tmX, -1.7, tmZ, 9.4, 3.6, 9.4);
-  b.addBox(b.bodyBoxes, tmX, 8.0, tmZ, 9.0, 16.0, 9.0);
-
-  // Plaza entrance doorway on +Z face
-  b.addBox(b.recessBoxes, tmX, 1.65, tmZ + 4.46, 2.0, 3.3, 0.26);
-  b.addBox(b.trimBoxes, tmX, 3.45, tmZ + 4.55, 2.6, 0.4, 0.35);
-
-  // Modern Fernando Távora glazed upper gallery (y = 16.0 .. 21.0) & skylight roof
-  b.addBox(b.bodyBoxes, tmX + 1.8, 18.5, tmZ + 1.8, 5.4, 5.0, 5.4);
-  b.addBox(b.trimBoxes, tmX, 21.25, tmZ, 9.35, 0.6, 9.35);
-  const tmGlass = new THREE.Mesh(new THREE.BoxGeometry(8.8, 4.7, 8.8), b.pal.skyGlass);
-  tmGlass.position.set(tmX, 18.5, tmZ);
-  b.root.add(tmGlass);
-  // Steel corner & window mullions around glazed top gallery
-  for (let u = -4.35; u <= 4.35; u += 1.45) {
-    b.struts.addCoords(tmX + u, 16.0, tmZ - 4.44, tmX + u, 21.0, tmZ - 4.44, 0.045);
-    b.struts.addCoords(tmX - 4.44, 16.0, tmZ + u, tmX - 4.44, 21.0, tmZ + u, 0.045);
-  }
-  const skylight = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.25, 5.8), b.pal.skyGlass);
-  skylight.position.set(tmX, 21.58, tmZ);
-  b.root.add(skylight);
-
-  // Exterior stone staircase wrapping North-West corner of Torre Medieval (input_file_13.png)
-  for (let s = 0; s < 10; s++) {
-    const sy = -s * 0.28;
-    b.addBox(b.trimBoxes, tmX - 5.5, sy - 0.15, tmZ - 2.0 + s * 0.55, 1.8, 0.3, 0.65);
+  b.addBox(b.trimBoxes, -29.8, 0.65, -21.75, 22.4, 1.0, 0.6);
+  b.addBox(b.trimBoxes, -29.8, 2.08, -21.75, 22.4, 0.22, 0.65);
+  for (let bx = -39.6; bx <= -19.6; bx += 1.6) {
+    b.addBaluster(bx, 1.15, -21.75, 0.85, 0.78);
   }
 
-  // 3. Pelourinho do Porto (x = -29.5, z = +5.5, input_file_12.jpeg)
+  // 2. Pelourinho do Porto (x = -29.5, z = +5.5)
   const pX = -29.5;
   const pZ = 5.5;
   for (let st = 0; st < 4; st++) {
@@ -1217,7 +1134,6 @@ function buildTerreiroPlazaAndMonuments(b: CathedralBuilder): void {
   pelBase.castShadow = true;
   b.root.add(pelBase);
 
-  // 4 Corner urn pedestals around Pelourinho base
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
     const ux = pX + Math.cos(a) * 2.15;
@@ -1226,7 +1142,6 @@ function buildTerreiroPlazaAndMonuments(b: CathedralBuilder): void {
     b.addUrn(ux, 2.4, uz, 1.25, 0.42);
   }
 
-  // Salomonic spiral twisted granite shaft + Baroque capital + wrought-iron crown (y = 2.2 .. 10.3)
   const salomonic = new THREE.Mesh(createSalomonicColumnGeometry(0.42, 5.8, 4.5), b.pal.graniteTrim);
   salomonic.position.set(pX, 2.25, pZ);
   salomonic.castShadow = true;
@@ -1244,7 +1159,7 @@ function buildTerreiroPlazaAndMonuments(b: CathedralBuilder): void {
   crownRing.position.set(pX, 10.15, pZ);
   b.root.add(crownRing);
 
-  // 4. Equestrian Statue of Vimara Peres (x = -31.5, z = -11.5, input_file_13.png)
+  // 3. Equestrian Statue of Vimara Peres (x = -31.5, z = -11.5)
   const vX = -31.5;
   const vZ = -11.5;
   b.addBox(b.trimBoxes, vX, 1.35, vZ, 2.2, 2.7, 3.0);
@@ -1259,6 +1174,7 @@ function buildTerreiroPlazaAndMonuments(b: CathedralBuilder): void {
 }
 
 // ---------- PUBLIC API / EXPORTS
+
 export function buildSeCatedral(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
   const g = placeAtTerrain(-8.61110, 41.14290, terrain, 0.22);
   g.name = 'se-catedral';
