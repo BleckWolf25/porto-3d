@@ -1,23 +1,23 @@
 /**
  * @file estacaoSaoBento.ts
  *
- * @version 0.4.0
+ * @version 1.0.0
  * @author BleckWolf25
  * @license MIT
  *
  * @summary Exclusion footprints and catalog entry for Estação de São Bento.
  *
  * @description
- * Spatial exclusion data and the inspectable catalog entry for Estação de São Bento.
+ * Spatial exclusion data (including non-padding East shed/tunnel portal suppression) and the
+ * inspectable catalog entry for Estação de São Bento.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 10/12/2026
  */
 // ---------- IMPORTS
 import type { LandmarkCatalogEntry, LandmarkExclusion } from '../../types.ts';
 
 // ---------- CONSTANTS
-
 export const estacaoSaoBentoExclusions: LandmarkExclusion[] = [
   {
     id: 'sao-bento',
@@ -26,6 +26,16 @@ export const estacaoSaoBentoExclusions: LandmarkExclusion[] = [
     halfW: 76,
     halfD: 43,
     rotY: 0.16,
+    namePatterns: ['são bento', 'sao bento'],
+  },
+  {
+    id: 'sao-bento-east-yard',
+    lon: -8.609174,
+    lat: 41.145719,
+    halfW: 10,
+    halfD: 35,
+    rotY: 0.16,
+    pad: false,
     namePatterns: ['são bento', 'sao bento'],
   },
 ];
@@ -37,6 +47,6 @@ export const estacaoSaoBentoCatalog: LandmarkCatalogEntry = {
   lon: -8.61015,
   lat: 41.1456,
   targetYOffset: 14,
-  inspectOffset: [-115, 65, 95],
+  inspectOffset: [-125, 70, 105],
   meshNames: ['estacao-sao-bento'],
 };
