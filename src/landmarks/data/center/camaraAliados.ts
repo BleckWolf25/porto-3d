@@ -1,17 +1,18 @@
 /**
  * @file camaraAliados.ts
  *
- * @version 0.4.0
+ * @version 1.0.0
  * @author BleckWolf25
  * @license MIT
  *
- * @summary Exclusion footprints and catalog entry for Câmara Municipal & Aliados.
+ * @summary Exclusion footprints and catalog entry for Câmara Municipal & Avenida dos Aliados.
  *
  * @description
- * Spatial exclusion data and the inspectable catalog entry for Câmara Municipal & Aliados.
+ * Spatial exclusion data (including Praça da Liberdade D. Pedro IV statue clearance) and the
+ * inspectable catalog entry for Câmara Municipal & Aliados.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 10/12/2026
  */
 // ---------- IMPORTS
 import type { LandmarkCatalogEntry, LandmarkExclusion } from '../../types.ts';
@@ -36,6 +37,14 @@ export const camaraAliadosExclusions: LandmarkExclusion[] = [
     halfD: 116,
     rotY: -0.05,
     pad: false,
+  },
+  {
+    id: 'praca-liberdade-pedro-iv',
+    lon: -8.61140,
+    lat: 41.14646,
+    radius: 10,
+    pad: false,
+    namePatterns: ['d. pedro iv', 'dom pedro iv', 'pedro iv'],
   },
 ];
 
