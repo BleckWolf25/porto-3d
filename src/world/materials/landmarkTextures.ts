@@ -66,40 +66,42 @@ export function createSaoBentoMaps(): { map: THREE.CanvasTexture; bumpMap: THREE
   const [cCol, ctx] = makeCanvas(size, size);
   const [cBump, bCtx] = makeCanvas(size, size);
 
-  ctx.fillStyle = '#d8cbb0';
+  ctx.fillStyle = '#ddd6ca';
   ctx.fillRect(0, 0, size, size);
-  bCtx.fillStyle = '#9e9e9e';
+  bCtx.fillStyle = '#929292';
   bCtx.fillRect(0, 0, size, size);
 
-  for (let y = 0; y < size; y += 24) {
-    ctx.fillStyle = 'rgba(72, 58, 40, 0.18)';
+  const rowH = 32;
+  const colW = 64;
+  for (let row = 0; row < size / rowH; row++) {
+    const y = row * rowH;
+    const shift = (row % 2) * (colW * 0.5);
+    for (let x = -colW; x < size; x += colW) {
+      const delta = ((row * 29 + x * 13) % 22) - 11;
+      const r = Math.min(255, 222 + delta);
+      const g = Math.min(255, 214 + delta - 2);
+      const b = Math.min(255, 200 + delta - 4);
+      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+      ctx.fillRect(x + shift + 2, y + 2, colW - 4, rowH - 4);
+      bCtx.fillStyle = '#cfcfcf';
+      bCtx.fillRect(x + shift + 2, y + 2, colW - 4, rowH - 4);
+    }
+    ctx.fillStyle = 'rgba(64, 58, 50, 0.22)';
     ctx.fillRect(0, y, size, 2);
-    bCtx.fillStyle = '#555555';
+    bCtx.fillStyle = '#4e4e4e';
     bCtx.fillRect(0, y, size, 2);
   }
 
-  for (let row = 0; row < 2; row++) {
-    for (let col = 0; col < 4; col++) {
-      const wx = col * 128 + 34;
-      const wy = row * 256 + 46;
-      const ww = 60;
-      const wh = 160;
-      ctx.fillStyle = '#a89674';
-      ctx.fillRect(wx - 7, wy - 7, ww + 14, wh + 14);
-      ctx.fillStyle = '#2d3b46';
-      ctx.fillRect(wx, wy, ww, wh);
-      ctx.fillStyle = '#eae5da';
-      ctx.fillRect(wx + ww * 0.48, wy, 3, wh);
-      ctx.fillRect(wx, wy + wh * 0.33, ww, 3);
-      ctx.fillRect(wx, wy + wh * 0.66, ww, 3);
-      bCtx.fillStyle = '#2a2a2a';
-      bCtx.fillRect(wx, wy, ww, wh);
-    }
+  for (let i = 0; i < 1800; i++) {
+    const px = (i * 89) % size;
+    const py = (i * 151) % size;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(42, 38, 32, 0.045)' : 'rgba(255, 250, 242, 0.05)';
+    ctx.fillRect(px, py, 3, 2);
   }
 
   return {
-    map: finalizeTexture(cCol, true, 2, 1),
-    bumpMap: finalizeTexture(cBump, false, 2, 1),
+    map: finalizeTexture(cCol, true, 2, 2),
+    bumpMap: finalizeTexture(cBump, false, 2, 2),
   };
 }
 

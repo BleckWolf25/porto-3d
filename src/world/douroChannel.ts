@@ -19,7 +19,6 @@
 import { lonLatToXZ, type XZCoord } from '../geo/projection.ts';
 
 // ---------- TYPES
-
 export interface DouroWaypoint {
   lon: number;
   lat: number;
@@ -40,7 +39,6 @@ export interface DouroSample {
 }
 
 // ---------- CONSTANTS
-
 const CENTERLINE_WGS84 = [
   { lon: -8.5450, lat: 41.1450, halfWidth: 165, quayNorth: 0, quaySouth: 0 },
   { lon: -8.5640, lat: 41.1436, halfWidth: 160, quayNorth: 0, quaySouth: 0 },
@@ -50,12 +48,13 @@ const CENTERLINE_WGS84 = [
   { lon: -8.5953, lat: 41.1389, halfWidth: 120, quayNorth: 0, quaySouth: 0 },
   { lon: -8.5972, lat: 41.1397, halfWidth: 112, quayNorth: 0, quaySouth: 0 },
   { lon: -8.6017, lat: 41.1411, halfWidth: 102, quayNorth: 0, quaySouth: 0 },
-  { lon: -8.6062, lat: 41.1404, halfWidth: 96, quayNorth: 1, quaySouth: 1 },
-  { lon: -8.6093, lat: 41.1399, halfWidth: 94, quayNorth: 1, quaySouth: 1 },
-  { lon: -8.6132, lat: 41.1394, halfWidth: 105, quayNorth: 1, quaySouth: 1 },
-  { lon: -8.6175, lat: 41.1408, halfWidth: 128, quayNorth: 1, quaySouth: 1 },
-  { lon: -8.6222, lat: 41.1428, halfWidth: 145, quayNorth: 1, quaySouth: 0.5 },
-  { lon: -8.6305, lat: 41.1445, halfWidth: 165, quayNorth: 0.8, quaySouth: 0 },
+  { lon: -8.6062, lat: 41.1404, halfWidth: 94, quayNorth: 1, quaySouth: 1 },
+  { lon: -8.6093, lat: 41.13965, halfWidth: 82, quayNorth: 1, quaySouth: 1 },
+  { lon: -8.6132, lat: 41.1392, halfWidth: 104, quayNorth: 1, quaySouth: 1 },
+  { lon: -8.6162, lat: 41.1391, halfWidth: 98, quayNorth: 1, quaySouth: 1 },
+  { lon: -8.6190, lat: 41.1401, halfWidth: 112, quayNorth: 1, quaySouth: 0.8 },
+  { lon: -8.6222, lat: 41.1417, halfWidth: 116, quayNorth: 1, quaySouth: 0.5 },
+  { lon: -8.6305, lat: 41.1442, halfWidth: 145, quayNorth: 0.8, quaySouth: 0 },
   { lon: -8.6403, lat: 41.1476, halfWidth: 185, quayNorth: 0.4, quaySouth: 0 },
   { lon: -8.6495, lat: 41.1462, halfWidth: 230, quayNorth: 0.3, quaySouth: 0 },
   { lon: -8.6590, lat: 41.1450, halfWidth: 295, quayNorth: 0.4, quaySouth: 0 },

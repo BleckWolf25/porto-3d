@@ -142,10 +142,11 @@ export function createDouroRiverGroup(materials: CityMaterials): THREE.Group {
   // Cais da Ribeira & Muro dos Bacalhoeiros with recessed granite arches
   const ribeiraQuayCoords: Array<[number, number]> = [
     [41.1404, -8.6095],
-    [41.1405, -8.6132],
-    [41.1419, -8.6174],
-    [41.1436, -8.6224],
-    [41.1450, -8.6275],
+    [41.1404, -8.6133],
+    [41.1401, -8.6162],
+    [41.1411, -8.6190],
+    [41.1427, -8.6222],
+    [41.1446, -8.6275],
   ];
   group.add(createQuayWall(ribeiraQuayCoords, 5.2, 3.6, materials.granite, true, materials.darkGranite));
 
@@ -157,10 +158,11 @@ export function createDouroRiverGroup(materials: CityMaterials): THREE.Group {
   group.add(pontoon);
 
   const gaiaQuayCoords: Array<[number, number]> = [
-    [41.1388, -8.6095],
+    [41.1387, -8.6095],
     [41.1381, -8.6135],
-    [41.1391, -8.6182],
-    [41.1414, -8.6230],
+    [41.1382, -8.6165],
+    [41.1389, -8.6190],
+    [41.1406, -8.6225],
   ];
   group.add(createQuayWall(gaiaQuayCoords, 4.7, 3.4, materials.granite));
 
