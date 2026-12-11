@@ -76,9 +76,13 @@
     duration: number;
   }
 
-  // ---------- CONSTANTS
+// ---------- CONSTANTS
   const SHADOW_HALF = 850;
-  const TEXEL_SIZE = (SHADOW_HALF * 2) / 2048;
+  const ISOLATED_SHADOW_HALF = 120;
+
+  function activeShadowHalf(): number {
+    return isolatedLandmarkId ? ISOLATED_SHADOW_HALF : SHADOW_HALF;
+  }
 
   // ---------- PROPS & CONTEXT
   const {
@@ -215,10 +219,11 @@
       }
     }
 
-    if (sunLightRef) {
-      const nx = Math.round(controlsRef.target.x / TEXEL_SIZE) * TEXEL_SIZE;
-      const ny = Math.round(controlsRef.target.y / TEXEL_SIZE) * TEXEL_SIZE;
-      const nz = Math.round(controlsRef.target.z / TEXEL_SIZE) * TEXEL_SIZE;
+if (sunLightRef) {
+      const texel = (activeShadowHalf() * 2) / 2048;
+      const nx = Math.round(controlsRef.target.x / texel) * texel;
+      const ny = Math.round(controlsRef.target.y / texel) * texel;
+      const nz = Math.round(controlsRef.target.z / texel) * texel;
       if (nx !== lastShadowX || ny !== lastShadowY || nz !== lastShadowZ) {
         lastShadowX = nx;
         lastShadowY = ny;
@@ -241,7 +246,7 @@
   $effect(() => {
     renderer.shadowMap.autoUpdate = false;
     renderer.toneMappingExposure = 0.78;
-    scene.environmentIntensity = viewMode === 'landmarks-only' ? 0.52 : 0.34;
+    scene.environmentIntensity = viewMode === 'landmarks-only' ? 0.36 : 0.34;
     scene.fog =
       viewMode === 'landmarks-only'
         ? new THREE.FogExp2('#1c2430', 0.000018)
@@ -281,8 +286,19 @@
     invalidate();
   });
 
-  $effect(() => {
+$effect(() => {
     applyLandmarkIsolation(isolatedLandmarkId);
+    if (sunLightRef) {
+      const half = activeShadowHalf();
+      const cam = sunLightRef.shadow.camera;
+      cam.left = -half;
+      cam.right = half;
+      cam.top = half;
+      cam.bottom = -half;
+      cam.updateProjectionMatrix();
+      sunLightRef.shadow.normalBias = isolatedLandmarkId ? 0.08 : 0.5;
+      markShadowsDirty();
+    }
     invalidate();
   });
 
