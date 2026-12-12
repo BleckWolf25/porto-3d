@@ -11,11 +11,13 @@
  * Builds the complete 1914-1920 Correia da Silva market anchored to terrain: two-story
  * perimeter wings with ground-floor arcades and open iron-railed galleries facing the central
  * courtyard; the monumental West entrance pavilion crowned by the iconic onion dome with
- * lantern finial; matching East gabled pavilion; four corner towers with dark slate domes;
- * the transverse cross gallery dividing the courtyard with an arched ground passage; rows of
- * interior market stalls with grey gabled zinc roofs, skylight ridges, and wooden counters;
- * the Baroque stone fountain and kiosk pavilion on the open South plaza; slate gabled roofs
- * with arched dormers and wrought-iron cresting; and the monumental South entrance staircase.
+ * lantern finial; four cylindrical corner rotundas with large slate domes; arched entrance
+ * portals on the north and south centerlines with the arched pediment gable above the grand
+ * south stair; the transverse cross gallery dividing the courtyard with an arched ground
+ * passage; rows of interior market stalls running north-south with grey gabled zinc roofs,
+ * continuous ridge skylights, and warm-lit counters; the fountain and kiosk pavilion on the
+ * open south-east plaza; slate gabled roofs with arched dormers and wrought-iron cresting;
+ * pastel gallery curtains; and warm wall lanterns along the courtyard arcades.
  *
  * @since 09/12/2026
  * @updated 10/12/2026
@@ -48,6 +50,9 @@ interface BolhaoPalette {
   ironWork: THREE.Material;
   paving: THREE.Material;
   fountainStone: THREE.MeshStandardMaterial;
+  curtainGreen: THREE.MeshStandardMaterial;
+  curtainBlue: THREE.MeshStandardMaterial;
+  lampGlow: THREE.MeshStandardMaterial;
 }
 
 class BolhaoBuilder {
@@ -61,6 +66,9 @@ class BolhaoBuilder {
   public readonly stallWoodBoxes: BoxItem[] = [];
   public readonly glassBoxes: BoxItem[] = [];
   public readonly recessBoxes: BoxItem[] = [];
+  public readonly glowBoxes: BoxItem[] = [];
+  public readonly curtainGreenBoxes: BoxItem[] = [];
+  public readonly curtainBlueBoxes: BoxItem[] = [];
 
   public readonly ironStruts = new StrutBatch();
   public readonly mullionStruts = new StrutBatch();
@@ -155,11 +163,11 @@ class BolhaoBuilder {
     this.balusterMatrices.push(this.dummy.matrix.clone());
   }
 
-  /** Semicircular arch top (half cylinder, radius r, depth along face normal d). */
+  /** Semicircular arch top (half cylinder): extrusion `depth` through the wall, radius `r`. */
   public addArch(x: number, y: number, z: number, r: number, depth: number, ry = 0): void {
     this.dummy.position.set(x, y, z);
     this.dummy.rotation.set(0, ry, 0);
-    this.dummy.scale.set(r, depth, r);
+    this.dummy.scale.set(depth, r, r);
     this.dummy.updateMatrix();
     this.archMatrices.push(this.dummy.matrix.clone());
   }
@@ -192,6 +200,9 @@ class BolhaoBuilder {
       [this.stallWoodBoxes, this.pal.stallWood, true],
       [this.glassBoxes, this.pal.windowGlass, false],
       [this.recessBoxes, this.pal.recessDark, false],
+      [this.glowBoxes, this.pal.lampGlow, false],
+      [this.curtainGreenBoxes, this.pal.curtainGreen, true],
+      [this.curtainBlueBoxes, this.pal.curtainBlue, true],
     ];
     for (const [items, mat, shadows] of batches) {
       if (items.length > 0) {
@@ -265,14 +276,14 @@ function createPalette(m: CityMaterials): BolhaoPalette {
   graniteBase.roughness = 0.9;
 
   const slateRoof = m.saoBentoZinc.clone();
-  slateRoof.color.set('#4e565e');
-  slateRoof.roughness = 0.6;
-  slateRoof.metalness = 0.22;
+  slateRoof.color.set('#535a61');
+  slateRoof.roughness = 0.62;
+  slateRoof.metalness = 0.2;
 
   const stallZinc = m.saoBentoZinc.clone();
-  stallZinc.color.set('#7d858c');
-  stallZinc.roughness = 0.52;
-  stallZinc.metalness = 0.3;
+  stallZinc.color.set('#8a9198');
+  stallZinc.roughness = 0.5;
+  stallZinc.metalness = 0.32;
 
   const skylightGlass = m.stadiumTranslucent.clone();
   skylightGlass.color.set('#b6c4cd');
@@ -300,6 +311,28 @@ function createPalette(m: CityMaterials): BolhaoPalette {
   fountainStone.color.set('#b4ab9c');
   fountainStone.roughness = 0.88;
 
+  // Smooth plain light-grey concrete courtyard floor (no calçada waves in real life)
+  const paving = m.warmLimestone.clone();
+  paving.color.set('#cfccc4');
+  paving.roughness = 0.95;
+
+  // Pastel gallery curtains (sage green / powder blue, as in the courtyard photos)
+  const curtainGreen = m.whitePlaster.clone();
+  curtainGreen.color.set('#9fc3ad');
+  curtainGreen.roughness = 0.92;
+
+  const curtainBlue = m.whitePlaster.clone();
+  curtainBlue.color.set('#aecbdd');
+  curtainBlue.roughness = 0.92;
+
+  // Warm lamp / lit-stall-display glow
+  const lampGlow = new THREE.MeshStandardMaterial({
+    color: '#f7d9a8',
+    emissive: '#ffbe6e',
+    emissiveIntensity: 1.7,
+    roughness: 0.6,
+  });
+
   return {
     plasterWall,
     plasterCol,
@@ -312,8 +345,11 @@ function createPalette(m: CityMaterials): BolhaoPalette {
     recessDark,
     stallWood,
     ironWork: m.wroughtIron,
-    paving: m.calcada,
+    paving,
     fountainStone,
+    curtainGreen,
+    curtainBlue,
+    lampGlow,
   };
 }
 
@@ -464,36 +500,6 @@ function buildHippedRoofGeometry(
   return geom;
 }
 
-interface QuadSpec {
-  a: [number, number, number];
-  b: [number, number, number];
-  c: [number, number, number];
-  d: [number, number, number];
-}
-
-function buildSlopedQuadStrip(quads: QuadSpec[], uvScale = 0.18): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  for (const q of quads) {
-    const uLen = Math.hypot(q.b[0] - q.a[0], q.b[2] - q.a[2]) * uvScale;
-    const vLen = Math.hypot(q.d[0] - q.a[0], q.d[1] - q.a[1], q.d[2] - q.a[2]) * uvScale;
-    positions.push(
-      q.a[0], q.a[1], q.a[2],
-      q.b[0], q.b[1], q.b[2],
-      q.c[0], q.c[1], q.c[2],
-      q.a[0], q.a[1], q.a[2],
-      q.c[0], q.c[1], q.c[2],
-      q.d[0], q.d[1], q.d[2]
-    );
-    uvs.push(0, 0, uLen, 0, uLen, vLen, 0, 0, uLen, vLen, 0, vLen);
-  }
-  const geom = new THREE.BufferGeometry();
-  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geom.computeVertexNormals();
-  return geom;
-}
-
 function createDomeGeometry(r: number): THREE.SphereGeometry {
   // Slightly bulged slate dome cap
   const g = new THREE.SphereGeometry(r, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52);
@@ -501,11 +507,29 @@ function createDomeGeometry(r: number): THREE.SphereGeometry {
   return g;
 }
 
+function createOnionGeometry(r: number): THREE.LatheGeometry {
+  // True bulged onion profile: wide shoulders tapering to a point, as on the
+  // West entrance pavilion of the Bolhão
+  const pts = [
+    new THREE.Vector2(r * 0.55, 0),
+    new THREE.Vector2(r * 0.98, r * 0.12),
+    new THREE.Vector2(r * 1.14, r * 0.38),
+    new THREE.Vector2(r * 1.08, r * 0.62),
+    new THREE.Vector2(r * 0.86, r * 0.9),
+    new THREE.Vector2(r * 0.55, r * 1.12),
+    new THREE.Vector2(r * 0.28, r * 1.3),
+    new THREE.Vector2(r * 0.1, r * 1.44),
+    new THREE.Vector2(0, r * 1.52),
+  ];
+  return new THREE.LatheGeometry(pts, 24);
+}
+
 function addDomeWithFinial(b: BolhaoBuilder, x: number, yBase: number, z: number, r: number): void {
-  b.addMesh(createDomeGeometry(r), b.pal.slateRoof, x, yBase, z);
-  b.addBox(b.trimBoxes, x, yBase + 0.15, z, r * 2.25, 0.35, r * 2.25);
+  // Octagonal drum rim instead of a chunky square slab
+  b.addMesh(new THREE.CylinderGeometry(r * 1.06, r * 1.18, 0.55, 8), b.pal.graniteTrim, x, yBase + 0.12, z);
+  b.addMesh(createDomeGeometry(r), b.pal.slateRoof, x, yBase + 0.4, z);
   // Lantern drum, cap, and spire finial
-  const lanY = yBase + r * 0.86;
+  const lanY = yBase + 0.4 + r * 0.86;
   b.addBox(b.trimBoxes, x, lanY + 0.55, z, 0.85, 1.1, 0.85);
   b.addBox(b.glassBoxes, x, lanY + 0.55, z, 0.62, 0.75, 0.62);
   b.addBox(b.slateBoxes, x, lanY + 1.3, z, 1.1, 0.28, 1.1);
@@ -540,7 +564,7 @@ function addArcadeBay(
   b.addFaceBox(b.trimBoxes, ox, oy, oz, faceRotY, lx, headY + 0.16, lz + 0.12, openW + 1.0, 0.34, 0.28);
 }
 
-/** Upper courtyard gallery: columns, railing, and glazed French windows behind. */
+/** Upper courtyard gallery: columns, railing, glazed French windows, optional pastel curtains. */
 function addGalleryBay(
   b: BolhaoBuilder,
   ox: number,
@@ -549,7 +573,8 @@ function addGalleryBay(
   faceRotY: number,
   lx: number,
   lz: number,
-  floorY: number
+  floorY: number,
+  curtain: BoxItem[] | null
 ): void {
   const winW = 2.1;
   const winH = 2.9;
@@ -561,6 +586,12 @@ function addGalleryBay(
     b.addFaceStrut(b.mullionStruts, ox, oy, oz, faceRotY, lx + winW * fx, winY - winH * 0.48, mZ, lx + winW * fx, winY + winH * 0.48, mZ, 0.03);
   }
   b.addFaceStrut(b.mullionStruts, ox, oy, oz, faceRotY, lx - winW * 0.48, winY, mZ, lx + winW * 0.48, winY, mZ, 0.03);
+  // Pastel curtains flanking the window (a signature of the Bolhão galleries)
+  if (curtain) {
+    for (const fx of [-1, 1]) {
+      b.addFaceBox(curtain, ox, oy, oz, faceRotY, lx + fx * (winW * 0.5 + 0.34), floorY + 2.2, lz + 0.15, 0.8, 2.55, 0.1);
+    }
+  }
   // Railing: iron balusters + top rail between columns
   const railY = floorY + 1.05;
   const nBal = 4;
@@ -700,26 +731,27 @@ function buildWingRoof(
     }
   }
 
-  // Arched eyebrow dormers on the specified outer slope
+  // Arched eyebrow dormers on the specified outer slope (low-profile, mostly embedded).
+  // dir is the outward normal sign, so positions go INWARD from the eave line.
   if (dormerSide) {
     const step = 11.0;
     if (dormerSide === 'west' || dormerSide === 'east') {
       const dx = dormerSide === 'west' ? x0 : x1;
       const dir = dormerSide === 'west' ? -1 : 1;
       for (let dz = z0 + step * 0.6; dz <= z1 - step * 0.4; dz += step) {
-        b.addBox(b.bodyBoxes, dx + dir * 0.75, eaveY + 1.35, dz, 1.5, 2.7, 1.9);
-        b.addBox(b.glassBoxes, dx + dir * 1.52, eaveY + 1.3, dz, 0.1, 1.5, 1.1);
-        b.addArch(dx + dir * 1.5, eaveY + 2.05, dz, 0.55, 0.12, Math.PI / 2);
-        b.addBox(b.slateBoxes, dx + dir * 0.75, eaveY + 2.85, dz, 1.9, 0.16, 2.3, 0, dir * 0.25);
+        b.addBox(b.bodyBoxes, dx - dir * 1.05, eaveY + 1.3, dz, 1.4, 2.5, 1.7);
+        b.addBox(b.glassBoxes, dx - dir * 1.78, eaveY + 1.3, dz, 0.1, 1.5, 1.0);
+        b.addArch(dx - dir * 1.76, eaveY + 2.05, dz, 0.5, 0.12, Math.PI / 2);
+        b.addBox(b.slateBoxes, dx - dir * 1.05, eaveY + 2.7, dz, 1.7, 0.14, 2.1, 0, dir * 0.3);
       }
     } else {
       const dz = dormerSide === 'north' ? z0 : z1;
       const dir = dormerSide === 'north' ? -1 : 1;
       for (let dx = x0 + step * 0.6; dx <= x1 - step * 0.4; dx += step) {
-        b.addBox(b.bodyBoxes, dx, eaveY + 1.35, dz + dir * 0.75, 1.9, 2.7, 1.5);
-        b.addBox(b.glassBoxes, dx, eaveY + 1.3, dz + dir * 1.52, 1.1, 1.5, 0.1);
-        b.addArch(dx, eaveY + 2.05, dz + dir * 1.5, 0.55, 0.12, 0);
-        b.addBox(b.slateBoxes, dx, eaveY + 2.85, dz + dir * 0.75, 2.3, 0.16, 1.9, dir * 0.25);
+        b.addBox(b.bodyBoxes, dx, eaveY + 1.3, dz - dir * 1.05, 1.7, 2.5, 1.4);
+        b.addBox(b.glassBoxes, dx, eaveY + 1.3, dz - dir * 1.78, 1.0, 1.5, 0.1);
+        b.addArch(dx, eaveY + 2.05, dz - dir * 1.76, 0.5, 0.12, 0);
+        b.addBox(b.slateBoxes, dx, eaveY + 2.7, dz - dir * 1.05, 2.1, 0.14, 1.7, dir * 0.3);
       }
     }
   }
@@ -734,17 +766,30 @@ function buildCourtyardFacade(
   oy: number,
   oz: number,
   faceRotY: number,
-  len: number,
-  zSign: number
+  len: number
 ): void {
-  // zSign: +1 means facade faces +local-Z direction of face (outward normal offset sign)
+  // faceRotY is always chosen so local +Z points into the courtyard
   const bayW = 3.4;
   const n = Math.floor(len / bayW);
   const start = -((n - 1) * bayW) * 0.5;
   for (let i = 0; i < n; i++) {
     const lx = start + i * bayW;
-    addArcadeBay(b, ox, oy, oz, faceRotY, lx, zSign * 0.1);
-    addGalleryBay(b, ox, oy, oz, faceRotY, lx, zSign * 0.1, 5.6);
+    addArcadeBay(b, ox, oy, oz, faceRotY, lx, 0.1);
+    addGalleryBay(
+      b,
+      ox,
+      oy,
+      oz,
+      faceRotY,
+      lx,
+      0.1,
+      5.6,
+      i % 3 === 1 ? b.curtainGreenBoxes : i % 3 === 2 ? b.curtainBlueBoxes : null
+    );
+    // Warm wall lantern between the arcade bays (as in the courtyard photos)
+    if (i < n - 1) {
+      b.addFaceBox(b.glowBoxes, ox, oy, oz, faceRotY, lx + bayW * 0.5, 4.55, 0.18, 0.32, 0.5, 0.14);
+    }
   }
 }
 
@@ -802,7 +847,7 @@ function buildPerimeterWings(b: BolhaoBuilder): void {
         addFacadeWindow(b, outerX, 0, midZ, rot, lz, 8.2, 0, 2.2, 3.0, 2, 3);
       }
       // Courtyard facades
-      buildCourtyardFacade(b, innerX, 0, midZ, innerRot, lenZ - 8, innerX < 0 ? 1 : -1);
+      buildCourtyardFacade(b, innerX, 0, midZ, innerRot, lenZ - 8);
     } else {
       const outerZ = w.z0 === zN ? zN : zS;
       const rot = w.z0 === zN ? Math.PI : 0;
@@ -815,7 +860,27 @@ function buildPerimeterWings(b: BolhaoBuilder): void {
         addShopfront(b, 0, 0, outerZ, rot, lx, 0, 3.0, 0.4, 4.8);
         addFacadeWindow(b, 0, 0, outerZ, rot, lx, 8.2, 0, 2.2, 3.0, 2, 3);
       }
-      buildCourtyardFacade(b, 0, 0, innerZ, innerRot, lenX - 8, innerZ < 0 ? -1 : 1);
+      buildCourtyardFacade(b, 0, 0, innerZ, innerRot, lenX - 8);
+
+      // Monumental arched entrance portal on the centerline:
+      // south = the grand stair entrance, north = the service gate
+      const isSouth = w.z0 !== zN;
+      const ozp = isSouth ? zS : zN;
+      const izp = isSouth ? zS - wWing : zN + wWing;
+      const outSign = isSouth ? 1 : -1;
+      b.addBox(b.recessBoxes, 0, 2.4, (ozp + izp) * 0.5, 4.6, 4.8, wWing + 0.8);
+      b.addBox(b.trimBoxes, 0, 0.08, (ozp + izp) * 0.5, 5.0, 0.16, wWing + 0.8);
+      b.addArch(0, 4.8, ozp - outSign * 0.15, 2.3, 0.5, Math.PI / 2);
+      b.addMesh(createArchRingGeometry(2.3, 2.7, 0.5), b.pal.graniteTrim, 0, 4.8, ozp, isSouth ? 0 : Math.PI);
+      b.addArch(0, 4.8, izp + outSign * 0.15, 2.3, 0.5, Math.PI / 2);
+      b.addMesh(createArchRingGeometry(2.3, 2.7, 0.5), b.pal.graniteTrim, 0, 4.8, izp, isSouth ? Math.PI : 0);
+      if (isSouth) {
+        // Arched pediment gable above the stair entrance, facing the courtyard (aerial view)
+        b.addMesh(createArchSpandrelGeometry(9.0, 4.4, 6.6, 0.4, 1.0), b.pal.plasterWall, 0, 7.2, izp - 0.05, Math.PI);
+        b.addMesh(createArchRingGeometry(3.0, 3.5, 0.6), b.pal.graniteTrim, 0, 7.6, izp - 0.1, Math.PI);
+        b.addFaceBox(b.glassBoxes, 0, 0, izp, Math.PI, 0, 8.8, 0.56, 4.8, 3.2, 0.14);
+        b.addFaceBox(b.trimBoxes, 0, 0, izp, Math.PI, 0, 7.15, 0.5, 5.6, 0.4, 0.3);
+      }
     }
 
     buildWingRoof(b, w.x0, w.x1, w.z0, w.z1, eaveY, ridgeY, w.dormer, w.alongZ);
@@ -868,19 +933,21 @@ function buildWestEntrancePavilion(b: BolhaoBuilder): void {
     b.addFaceBox(b.trimBoxes, wx, 0, 0, westRot, lz, 9.3, 0.14, 3.0, 4.6, 0.24);
   }
 
-  // The iconic onion dome over the entrance (drum + bulged dome + lantern)
+  // The iconic onion dome over the entrance: octagonal drum with glazed lucarnes,
+  // moulded ring course, true bulged onion profile, lantern and spire
   const drumY = pTop + 2.7;
-  b.addBox(b.trimBoxes, -27.2, drumY + 0.9, 0, 7.4, 1.8, 7.4);
-  b.addBox(b.glassBoxes, -27.2, drumY + 0.9, 0, 6.4, 1.2, 6.4);
-  b.addMesh(createDomeGeometry(4.4), b.pal.slateRoof, -27.2, drumY + 1.8, 0);
-  // Onion bulge: second smaller sphere stacked for the characteristic profile
-  b.addMesh(createDomeGeometry(2.6), b.pal.slateRoof, -27.2, drumY + 1.8 + 2.4, 0);
-  const lanY = drumY + 1.8 + 2.4 + 1.5;
-  b.addBox(b.trimBoxes, -27.2, lanY + 0.6, 0, 1.0, 1.2, 1.0);
-  b.addBox(b.glassBoxes, -27.2, lanY + 0.6, 0, 0.7, 0.85, 0.7);
-  b.addBox(b.slateBoxes, -27.2, lanY + 1.42, 0, 1.3, 0.3, 1.3);
-  b.ironStruts.addCoords(-27.2, lanY + 1.57, 0, -27.2, lanY + 2.9, 0, 0.06);
-  b.addMesh(new THREE.SphereGeometry(0.2, 10, 8), b.pal.graniteTrim, -27.2, lanY + 3.0, 0);
+  b.addMesh(new THREE.CylinderGeometry(4.1, 4.45, 2.4, 8), b.pal.graniteTrim, -27.2, drumY + 1.2, 0);
+  for (const [ddx, ddz] of [[0, 1], [1, 0], [0, -1], [-1, 0]] as Array<[number, number]>) {
+    b.addBox(b.glassBoxes, -27.2 + ddx * 4.05, drumY + 1.25, ddz * 4.05, ddx !== 0 ? 0.14 : 1.3, 1.5, ddx !== 0 ? 1.3 : 0.14);
+  }
+  b.addMesh(new THREE.CylinderGeometry(4.45, 4.6, 0.5, 8), b.pal.graniteTrim, -27.2, drumY + 2.6, 0);
+  b.addMesh(createOnionGeometry(4.1), b.pal.slateRoof, -27.2, drumY + 2.85, 0);
+  const lanY = drumY + 2.85 + 4.1 * 1.52;
+  b.addBox(b.trimBoxes, -27.2, lanY + 0.5, 0, 1.05, 1.0, 1.05);
+  b.addBox(b.glassBoxes, -27.2, lanY + 0.5, 0, 0.72, 0.72, 0.72);
+  b.addBox(b.slateBoxes, -27.2, lanY + 1.18, 0, 1.35, 0.28, 1.35);
+  b.ironStruts.addCoords(-27.2, lanY + 1.32, 0, -27.2, lanY + 2.7, 0, 0.06);
+  b.addMesh(new THREE.SphereGeometry(0.2, 10, 8), b.pal.graniteTrim, -27.2, lanY + 2.8, 0);
 
   // East rear face of pavilion: gallery-level arcades into the courtyard
   const eastRot = Math.PI / 2;
@@ -908,17 +975,17 @@ function buildEastPavilion(b: BolhaoBuilder): void {
     addFacadeWindow(b, ex, 0, 0, eastRot, lz, 8.6, 0, 2.3, 3.2, 2, 3);
   }
 
-  // Tall arched pediment gable facing the courtyard (as in the aerial view)
-  const ped = createArchSpandrelGeometry(9.0, 4.4, 6.6, 0.4, 9.6);
-  b.addMesh(ped, b.pal.plasterWall, 26.8, pTop, 0);
-  b.addMesh(createArchRingGeometry(3.0, 3.5, 0.5), b.pal.graniteTrim, 26.8 + 0.0, pTop + 0.4, 0);
-  b.addBox(b.glassBoxes, 26.8, pTop + 1.7, 0, 0.14, 2.6, 5.4);
-  // Small slate cap over pediment
-  const capQuads: QuadSpec[] = [
-    { a: [26.8 - 0.2, pTop + 4.55, 4.9], b: [26.8 + 0.2, pTop + 4.55, 4.9], c: [26.8 + 0.2, pTop + 5.3, 0], d: [26.8 - 0.2, pTop + 5.3, 0] },
-    { a: [26.8 + 0.2, pTop + 4.55, -4.9], b: [26.8 - 0.2, pTop + 4.55, -4.9], c: [26.8 - 0.2, pTop + 5.3, 0], d: [26.8 + 0.2, pTop + 5.3, 0] },
-  ];
-  b.addMesh(buildSlopedQuadStrip(capQuads, 0.2), b.pal.slateRoof);
+  // Attic parapet above the cornice — the pavilion reads as a raised gatehouse
+  // without a separate roof slab colliding with the east wing roof
+  b.addBox(b.bodyBoxes, 26.8, pTop + 1.5, 0, 10.0, 1.7, 14.6);
+  b.addBox(b.trimBoxes, 26.8, pTop + 2.45, 0, 10.5, 0.4, 15.1);
+
+  // Tall arched pediment gable on the courtyard (west) face, under the roof eave
+  const ped = createArchSpandrelGeometry(9.0, 4.4, 6.6, 0.4, 1.0);
+  b.addMesh(ped, b.pal.plasterWall, 21.55, 6.4, 0, -Math.PI / 2);
+  b.addMesh(createArchRingGeometry(3.0, 3.5, 0.6), b.pal.graniteTrim, 21.5, 6.8, 0, -Math.PI / 2);
+  b.addFaceBox(b.glassBoxes, 21.6, 0, 0, -Math.PI / 2, 0, 8.0, 0.56, 4.8, 3.2, 0.14);
+  b.addFaceBox(b.trimBoxes, 21.6, 0, 0, -Math.PI / 2, 0, 6.35, 0.5, 5.6, 0.4, 0.3);
 
   // West face arcade into courtyard
   const westRot = -Math.PI / 2;
@@ -928,32 +995,32 @@ function buildEastPavilion(b: BolhaoBuilder): void {
   }
 }
 
-function buildCornerPavilions(b: BolhaoBuilder): void {
+function buildCornerRotundas(b: BolhaoBuilder): void {
+  // Cylindrical Beaux-Arts rotundas at the four corners (as in the street photos):
+  // two storeys of tall arched windows, ring cornice, attic, octagonal drum, big dome
   const specs: Array<[number, number]> = [
     [-26.5, -38.5],
     [26.5, -38.5],
     [-26.5, 38.5],
     [26.5, 38.5],
   ];
-  const pTop = 12.6;
+  const pTop = 13.0;
   for (const [cx, cz] of specs) {
-    b.addBox(b.baseBoxes, cx, -1.15, cz, 11.4, 2.6, 11.4);
-    b.addBox(b.bodyBoxes, cx, pTop * 0.5, cz, 11.0, pTop, 11.0);
-    b.addBox(b.trimBoxes, cx, pTop + 0.3, cz, 11.6, 0.62, 11.6);
-    b.addBox(b.bodyBoxes, cx, pTop + 1.35, cz, 10.4, 1.5, 10.4);
-    b.addBox(b.trimBoxes, cx, pTop + 2.2, cz, 10.9, 0.36, 10.9);
+    b.addMesh(new THREE.CylinderGeometry(5.9, 6.1, 2.6, 20), b.pal.graniteBase, cx, -1.15, cz);
+    b.addMesh(new THREE.CylinderGeometry(5.4, 5.5, pTop, 20), b.pal.plasterWall, cx, pTop * 0.5, cz);
 
-    // Tall arched windows on both street faces of each tower
-    for (const s of [-1, 1]) {
-      addFacadeWindow(b, cx + s * 5.5, 0, cz, s > 0 ? Math.PI / 2 : -Math.PI / 2, 0, 3.0, 0, 2.8, 5.0, 2, 4);
-      addFacadeWindow(b, cx + s * 5.5, 0, cz, s > 0 ? Math.PI / 2 : -Math.PI / 2, 0, 8.6, 0, 2.6, 3.6, 2, 3);
-      addFacadeWindow(b, cx, 0, cz + s * 5.5, s > 0 ? 0 : Math.PI, 0, 3.0, 0, 2.8, 5.0, 2, 4);
-      addFacadeWindow(b, cx, 0, cz + s * 5.5, s > 0 ? 0 : Math.PI, 0, 8.6, 0, 2.6, 3.6, 2, 3);
+    // Tall arched windows + upper windows on four sides
+    for (const [dx, dz, rot] of [[0, 1, 0], [1, 0, Math.PI / 2], [0, -1, Math.PI], [-1, 0, -Math.PI / 2]] as Array<[number, number, number]>) {
+      addFacadeWindow(b, cx + dx * 5.5, 0, cz + dz * 5.5, rot, 0, 4.2, 0, 2.6, 4.6, 3, 4);
+      addFacadeWindow(b, cx + dx * 5.5, 0, cz + dz * 5.5, rot, 0, 9.6, 0, 2.4, 3.0, 2, 3);
     }
 
-    // Corner dome on a low drum, echoing the aerial photos
-    b.addBox(b.trimBoxes, cx, pTop + 2.9, cz, 6.6, 1.3, 6.6);
-    addDomeWithFinial(b, cx, pTop + 3.55, cz, 3.1);
+    // Ring cornice, attic, octagonal drum and large slate dome with finial
+    b.addMesh(new THREE.CylinderGeometry(5.9, 5.9, 0.55, 20), b.pal.graniteTrim, cx, pTop + 0.28, cz);
+    b.addMesh(new THREE.CylinderGeometry(5.1, 5.3, 1.5, 20), b.pal.plasterWall, cx, pTop + 1.3, cz);
+    b.addMesh(new THREE.CylinderGeometry(5.5, 5.5, 0.4, 20), b.pal.graniteTrim, cx, pTop + 2.2, cz);
+    b.addMesh(new THREE.CylinderGeometry(4.3, 4.6, 1.7, 16), b.pal.graniteTrim, cx, pTop + 3.2, cz);
+    addDomeWithFinial(b, cx, pTop + 4.05, cz, 4.2);
   }
 }
 
@@ -1019,72 +1086,77 @@ function buildCrossGallery(b: BolhaoBuilder): void {
 
 function buildMarketStalls(b: BolhaoBuilder): void {
   /**
-   * Rows of market stalls with grey gabled zinc roofs, ridge skylights, and wooden counters,
-   * arranged in the courtyard halves exactly like the aerial views: three rows in the North
-   * plaza split by a cross aisle, two rows along the East side of the South plaza.
+   * Rows of market stalls with grey gabled zinc roofs, ridge skylights, and warm-lit counters.
+   * Exactly like the aerial and interior photos, each row runs NORTH-SOUTH along the courtyard
+   * with continuous glazed ridge strips: four rows in the north court, three in the south court,
+   * leaving the fountain plaza open to the east.
    */
-  const rows: Array<{ x: number; z0: number; z1: number }> = [
-    { x: -14, z0: -33, z1: -21 },
-    { x: -14, z0: -18.5, z1: -8 },
-    { x: 0, z0: -33, z1: -21 },
-    { x: 0, z0: -18.5, z1: -8 },
-    { x: 14, z0: -33, z1: -21 },
-    { x: 14, z0: -18.5, z1: -8 },
-    { x: 6, z0: 10, z1: 22 },
-    { x: 15, z0: 10, z1: 22 },
+  const rows: Array<{ xc: number; z0: number; z1: number; tall: boolean }> = [
+    { xc: -15.75, z0: -36.5, z1: -8, tall: false },
+    { xc: -5.25, z0: -36.5, z1: -8, tall: true },
+    { xc: 5.25, z0: -36.5, z1: -8, tall: true },
+    { xc: 15.75, z0: -36.5, z1: -8, tall: false },
+    { xc: -15.75, z0: 8, z1: 28, tall: false },
+    { xc: -5.25, z0: 8, z1: 28, tall: false },
+    { xc: 5.25, z0: 8, z1: 28, tall: false },
   ];
-  const halfW = 3.0;
+  const halfW = 3.5;
   const eaveY = 2.9;
-  const ridgeY = 5.1;
 
   for (const row of rows) {
     const midZ = (row.z0 + row.z1) * 0.5;
     const len = row.z1 - row.z0;
+    const ridgeY = row.tall ? 5.6 : 4.9;
     // Pavement slab under the stall row
-    b.addBox(b.trimBoxes, row.x, 0.12, midZ, halfW * 2 + 0.6, 0.24, len + 0.6);
-    // Wooden stall counters on both long sides
-    b.addBox(b.stallWoodBoxes, row.x - halfW + 0.55, 0.75, midZ, 1.0, 1.1, len - 0.6);
-    b.addBox(b.stallWoodBoxes, row.x + halfW - 0.55, 0.75, midZ, 1.0, 1.1, len - 0.6);
-    // Rear closed stall cabinets with warm glow frames
+    b.addBox(b.trimBoxes, row.xc, 0.12, midZ, halfW * 2 + 0.6, 0.24, len + 0.6);
+    // Wooden stall counters along both long (east/west) sides
+    b.addBox(b.stallWoodBoxes, row.xc - halfW + 0.55, 0.75, midZ, 1.0, 1.1, len - 0.6);
+    b.addBox(b.stallWoodBoxes, row.xc + halfW - 0.55, 0.75, midZ, 1.0, 1.1, len - 0.6);
+    // Rear closed stall cabinets with warm-lit displays
     for (let sz = row.z0 + 2.2; sz <= row.z1 - 2.2; sz += 4.4) {
-      b.addBox(b.stallWoodBoxes, row.x, 1.5, sz, halfW * 2 - 1.4, 1.6, 2.4);
-      b.addBox(b.recessBoxes, row.x - halfW + 1.1, 1.55, sz, 0.1, 1.2, 2.0);
-      b.addBox(b.recessBoxes, row.x + halfW - 1.1, 1.55, sz, 0.1, 1.2, 2.0);
+      b.addBox(b.stallWoodBoxes, row.xc, 1.5, sz, halfW * 2 - 1.4, 1.6, 2.4);
+      b.addBox(b.recessBoxes, row.xc - halfW + 1.1, 1.55, sz, 0.1, 1.2, 2.0);
+      b.addBox(b.recessBoxes, row.xc + halfW - 1.1, 1.55, sz, 0.1, 1.2, 2.0);
+      b.addBox(b.glowBoxes, row.xc - halfW + 1.0, 1.5, sz, 0.05, 0.95, 1.9);
+      b.addBox(b.glowBoxes, row.xc + halfW - 1.0, 1.5, sz, 0.05, 0.95, 1.9);
     }
-    // Iron posts along both sides
-    for (let sz = row.z0 + 0.4; sz <= row.z1; sz += 4.4) {
-      b.ironStruts.addCoords(row.x - halfW + 0.15, 0.24, sz, row.x - halfW + 0.15, eaveY, sz, 0.07);
-      b.ironStruts.addCoords(row.x + halfW - 0.15, 0.24, sz, row.x + halfW - 0.15, eaveY, sz, 0.07);
+    // Warm under-eave strip lighting along both open sides
+    b.addBox(b.glowBoxes, row.xc - halfW + 0.2, eaveY - 0.25, midZ, 0.12, 0.1, len - 1.2);
+    b.addBox(b.glowBoxes, row.xc + halfW - 0.2, eaveY - 0.25, midZ, 0.12, 0.1, len - 1.2);
+    // Iron posts along both long sides
+    for (let sz = row.z0 + 0.4; sz <= row.z1 - 0.2; sz += 4.4) {
+      b.ironStruts.addCoords(row.xc - halfW + 0.15, 0.24, sz, row.xc - halfW + 0.15, eaveY, sz, 0.07);
+      b.ironStruts.addCoords(row.xc + halfW - 0.15, 0.24, sz, row.xc + halfW - 0.15, eaveY, sz, 0.07);
     }
     // Longitudinal eave beams
-    b.ironStruts.addCoords(row.x - halfW + 0.15, eaveY - 0.05, row.z0, row.x - halfW + 0.15, eaveY - 0.05, row.z1, 0.06);
-    b.ironStruts.addCoords(row.x + halfW - 0.15, eaveY - 0.05, row.z0, row.x + halfW - 0.15, eaveY - 0.05, row.z1, 0.06);
+    b.ironStruts.addCoords(row.xc - halfW + 0.15, eaveY - 0.05, row.z0, row.xc - halfW + 0.15, eaveY - 0.05, row.z1, 0.06);
+    b.ironStruts.addCoords(row.xc + halfW - 0.15, eaveY - 0.05, row.z0, row.xc + halfW - 0.15, eaveY - 0.05, row.z1, 0.06);
 
-    // Gabled zinc roof with ridge along Z
+    // Gabled zinc roof with ridge running along Z (gable ends at the cross aisle)
     const eaves: Array<[number, number]> = [
-      [row.x - halfW - 0.5, row.z1 + 0.5],
-      [row.x + halfW + 0.5, row.z1 + 0.5],
-      [row.x + halfW + 0.5, row.z0 - 0.5],
-      [row.x - halfW - 0.5, row.z0 - 0.5],
+      [row.xc - halfW - 0.5, row.z1 + 0.5],
+      [row.xc + halfW + 0.5, row.z1 + 0.5],
+      [row.xc + halfW + 0.5, row.z0 - 0.5],
+      [row.xc - halfW - 0.5, row.z0 - 0.5],
     ];
     const ridge: Array<[number, number]> = [
-      [row.x, row.z1 + 0.5],
-      [row.x, row.z1 + 0.5],
-      [row.x, row.z0 - 0.5],
-      [row.x, row.z0 - 0.5],
+      [row.xc, row.z1 + 0.5],
+      [row.xc, row.z1 + 0.5],
+      [row.xc, row.z0 - 0.5],
+      [row.xc, row.z0 - 0.5],
     ];
     b.addMesh(buildHippedRoofGeometry(eaves, ridge, eaveY, ridgeY, 0.16), b.pal.stallZinc);
-    // Translucent ridge skylight strip
-    b.addBox(b.stallZincBoxes, row.x - 0.62, ridgeY + 0.06, midZ, 0.35, 0.1, len + 1.0);
-    b.addBox(b.stallZincBoxes, row.x + 0.62, ridgeY + 0.06, midZ, 0.35, 0.1, len + 1.0);
-    b.addBox(b.glassBoxes, row.x, ridgeY + 0.1, midZ, 0.9, 0.1, len + 1.0);
+    // Translucent ridge skylight strip running the length of the row
+    b.addBox(b.stallZincBoxes, row.xc - 0.62, ridgeY + 0.06, midZ, 0.35, 0.1, len + 1.0);
+    b.addBox(b.stallZincBoxes, row.xc + 0.62, ridgeY + 0.06, midZ, 0.35, 0.1, len + 1.0);
+    b.addBox(b.glassBoxes, row.xc, ridgeY + 0.1, midZ, 0.9, 0.1, len + 1.0);
   }
 }
 
 function buildFountainAndKiosk(b: BolhaoBuilder): void {
-  // Baroque stone fountain on the open South plaza (as in the courtyard photos)
-  const fx = -4;
-  const fz = 17;
+  // Baroque stone fountain on the open plaza east of the south stall rows
+  const fx = 14;
+  const fz = 18;
   const basin = new THREE.CylinderGeometry(3.4, 3.6, 0.6, 20);
   b.addMesh(basin, b.pal.fountainStone, fx, 0.3, fz);
   const rim = new THREE.TorusGeometry(3.4, 0.22, 8, 24);
@@ -1097,9 +1169,9 @@ function buildFountainAndKiosk(b: BolhaoBuilder): void {
   b.addMesh(new THREE.SphereGeometry(0.55, 12, 10), b.pal.fountainStone, fx, 3.9, fz);
   b.addMesh(new THREE.ConeGeometry(0.35, 1.0, 10), b.pal.fountainStone, fx, 4.65, fz);
 
-  // Small kiosk pavilion with dark hipped roof on the South plaza
-  const kx = 12;
-  const kz = 30;
+  // Small kiosk pavilion with dark hipped roof at the south end of the plaza
+  const kx = 14;
+  const kz = 32;
   b.addBox(b.trimBoxes, kx, 0.2, kz, 7.6, 0.4, 5.6);
   b.addBox(b.bodyBoxes, kx, 1.7, kz, 6.6, 2.6, 4.6);
   b.addBox(b.glassBoxes, kx, 1.7, kz, 6.7, 1.8, 4.7);
@@ -1138,12 +1210,13 @@ function buildCourtyardPavingAndStairs(b: BolhaoBuilder, plinthBotY: number): vo
     const h = top - plinthBotY;
     b.addBox(b.trimBoxes, 0, plinthBotY + h * 0.5, 44.4 + (i + 0.5) * run, 12.0, h, run + 0.05);
   }
-  // Flanking stepped cheek walls with ball finials
+  // Flanking stepped cheek walls with ball finials and wrought-iron handrails
   for (const sx of [-6.6, 6.6]) {
     b.addBox(b.trimBoxes, sx, plinthBotY + 0.9, 47.1, 0.7, 2.4, 5.6);
-    b.addMesh(new THREE.SphereGeometry(0.42, 10, 8), b.pal.graniteTrim, sx, 2.35, 49.7);
-    // Wrought-iron handrails
-    b.ironStruts.addCoords(sx - 0.2, 2.1, 44.6, sx - 0.2, 0.35, 49.6, 0.05);
+    // Ball finial sits on the cheek wall at the top of the stairs
+    b.addMesh(new THREE.SphereGeometry(0.42, 10, 8), b.pal.graniteTrim, sx, plinthBotY + 2.45, 44.7);
+    // Handrail slopes down alongside the cheek wall
+    b.ironStruts.addCoords(sx - 0.2, plinthBotY + 3.4, 44.4, sx - 0.2, plinthBotY + 1.0, 49.8, 0.05);
   }
 }
 
@@ -1169,7 +1242,7 @@ export function buildMercadoDoBolhao(terrain: TerrainSystem, m: CityMaterials): 
   buildPerimeterWings(b);
   buildWestEntrancePavilion(b);
   buildEastPavilion(b);
-  buildCornerPavilions(b);
+  buildCornerRotundas(b);
   buildCrossGallery(b);
   buildMarketStalls(b);
   buildFountainAndKiosk(b);
