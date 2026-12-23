@@ -13,9 +13,7 @@
  * @since 09/12/2026
  * @updated 09/12/2026
  */
-
 // ---------- TYPES
-
 export type LandmarkZone =
   | 'Bridges'
   | 'Historic Center'
