@@ -1,17 +1,19 @@
 /**
  * @file pavilhaoRosaMota.ts
  *
- * @version 0.4.0
+ * @version 0.5.0
  * @author BleckWolf25
  * @license MIT
  *
  * @summary Exclusion footprints and catalog entry for Pavilhão Rosa Mota.
  *
  * @description
- * Spatial exclusion data and the inspectable catalog entry for Pavilhão Rosa Mota.
+ * Spatial exclusion data (r = 48 m covering splayed concrete buttresses and esplanade apron)
+ * and the hero inspection camera positioned North-West framing the SUPER BOCK ARENA entrance
+ * facade, ribbed sage dome, and Douro River backdrop.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 23/12/2026
  */
 // ---------- IMPORTS
 import type { LandmarkCatalogEntry, LandmarkExclusion } from '../../types.ts';
@@ -35,6 +37,6 @@ export const pavilhaoRosaMotaCatalog: LandmarkCatalogEntry = {
   lon: -8.6259,
   lat: 41.1479,
   targetYOffset: 12,
-  inspectOffset: [-110, 62, 115],
+  inspectOffset: [-48, 30, -86],
   meshNames: ['pavilhao-rosa-mota'],
 };
