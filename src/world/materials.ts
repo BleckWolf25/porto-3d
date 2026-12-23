@@ -1,7 +1,7 @@
 /**
  * @file materials.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * establishing depth-offset priority between roads and parks, and preventing unlit black materials.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 23/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -88,6 +88,8 @@ export interface CityMaterials {
   riverWater: THREE.MeshStandardMaterial;
   pitchGrass: THREE.MeshStandardMaterial;
   portoBlue: THREE.MeshStandardMaterial;
+  treeTrunk: THREE.MeshStandardMaterial;
+  treeCrown: THREE.MeshStandardMaterial;
 }
 
 // ---------- PUBLIC API / EXPORTS
@@ -95,8 +97,9 @@ export { createSignMaterial };
 
 let cachedMaterials: CityMaterials | null = null;
 
-function markSharedTextures(mats: CityMaterials): void {
+function markSharedResources(mats: CityMaterials): void {
   for (const mat of Object.values(mats)) {
+    mat.userData.shared = true;
     const rec = mat as unknown as Record<string, unknown>;
     for (const key of ['map', 'bumpMap', 'roughnessMap', 'normalMap', 'emissiveMap', 'aoMap']) {
       const tex = rec[key];
@@ -110,7 +113,7 @@ function markSharedTextures(mats: CityMaterials): void {
 export function getSharedCityMaterials(): CityMaterials {
   if (!cachedMaterials) {
     cachedMaterials = createCityMaterials();
-    markSharedTextures(cachedMaterials);
+    markSharedResources(cachedMaterials);
   }
   return cachedMaterials;
 }
@@ -446,6 +449,14 @@ export function createCityMaterials(): CityMaterials {
       color: '#16376b',
       roughness: 0.52,
       metalness: 0.12,
+    }),
+    treeTrunk: new THREE.MeshStandardMaterial({
+      color: '#4c3a2b',
+      roughness: 0.95,
+    }),
+    treeCrown: new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.88,
     }),
   };
 }

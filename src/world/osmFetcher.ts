@@ -1,7 +1,7 @@
 /**
  * @file osmFetcher.ts
  *
- * @version 1.1.0
+ * @version 1.1.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * Web Worker execution.
  *
  * @since 09/12/2026
- * @updated 10/12/2026
+ * @updated 23/12/2026
  */
 // ---------- IMPORTS
 import type { ChunkBounds } from '../geo/projection.ts';
@@ -95,7 +95,7 @@ export async function fetchOsmChunk(chunk: ChunkBounds, baseUrl = ''): Promise<N
           throw new Error('Overpass returned non-JSON response');
         }
         const raw = JSON.parse(text) as OverpassResponse;
-        if (raw.remark) {
+        if (raw.remark && /runtime error|timeout|out of memory/i.test(raw.remark)) {
           throw new Error(`Overpass remark: ${raw.remark}`);
         }
         const normalized = normalizeOverpassJson(raw);

@@ -1,7 +1,7 @@
 /**
  * @file dispose.ts
  *
- * @version 1.1.0
+ * @version 1.1.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -12,7 +12,7 @@
  * Material, and non-shared Texture resources upon unmount or HMR district replacement.
  *
  * @since 09/12/2026
- * @updated 10/12/2026
+ * @updated 23/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -33,6 +33,9 @@ function disposeMaterial(
       disposedTextures.add(val);
       val.dispose();
     }
+  }
+  if (!disposeSharedTextures && mat.userData?.shared === true) {
+    return;
   }
   mat.dispose();
 }

@@ -1,7 +1,7 @@
 /**
  * @file cache.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * when IndexedDB is unavailable in Node/test environments.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 23/12/2026
  */
 // ---------- IMPORTS
 import type { NormalizedOsmChunk } from './types.ts';
@@ -62,7 +62,7 @@ export async function readCachedChunk(
         // Check if cache has expired
         if (result.timestamp && Date.now() - result.timestamp > CACHE_EXPIRY_MS) {
           // Remove expired entry
-          writeCachedChunk(db, id, result).catch(() => {});
+          void deleteCachedChunk(db, id);
           resolve(null);
           return;
         }
@@ -92,6 +92,23 @@ export async function writeCachedChunk(
 
       const tx = db.transaction(OSM_STORE, 'readwrite');
       tx.objectStore(OSM_STORE).put(dataWithTimestamp, id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export async function deleteCachedChunk(
+  db: IDBDatabase | null,
+  id: string
+): Promise<void> {
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(OSM_STORE, 'readwrite');
+      tx.objectStore(OSM_STORE).delete(id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     } catch {

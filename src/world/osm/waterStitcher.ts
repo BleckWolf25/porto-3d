@@ -15,7 +15,7 @@
  * water tester for terrain vertex clamping.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 23/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -225,9 +225,9 @@ export class WaterStitcher {
       const innerSegs = Array.from(rel.innerWays.values());
 
       const outerStitched = outerSegs.length > 0 ? stitchCoordSegments(outerSegs) : null;
-        const stitchedOuters = outerStitched
-          ? [...outerStitched.closedRings, ...closeBoundaryOpenSegments(outerStitched.openSegments)]
-          : rel.fallbackOuters;
+      const stitchedOuters = outerStitched
+        ? [...outerStitched.closedRings, ...closeBoundaryOpenSegments(outerStitched.openSegments)]
+        : rel.fallbackOuters;
       const stitchedInners = innerSegs.length > 0
         ? stitchCoordSegments(innerSegs).closedRings
         : rel.fallbackHoles;

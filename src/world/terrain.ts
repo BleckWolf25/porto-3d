@@ -1,7 +1,7 @@
 /**
  * @file terrain.ts
  *
- * @version 1.1.0
+ * @version 1.2.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * sampling, worker surface hydration, and live mesh geometry refresh.
  *
  * @since 09/12/2026
- * @updated 10/12/2026
+ * @updated 23/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -37,9 +37,11 @@ import {
   type PadSpatialIndex,
 } from './terrain/pads.ts';
 import {
+  OUTER_STEP,
   SURFACE_CELL,
   buildTerrainInnerGeometry,
   createTerrainMeshGroup,
+  getOuterStripRanges,
   refreshTerrainMeshGeometry,
   type TerrainSurfaceView,
 } from './terrain/terrainMesh.ts';
@@ -121,11 +123,32 @@ export class TerrainSystem {
     this.padIndex = createPadSpatialIndex(this.pads);
   }
 
-  public updateSurfaceArray(surface: Float32Array, terrainMesh: THREE.Group | null = null): void {
+  public updateSurfaceArray(
+    surface: Float32Array,
+    terrainMesh: THREE.Group | null = null,
+    stripHeights?: Float32Array[]
+  ): void {
     this.surface = surface;
     if (terrainMesh) {
-      refreshTerrainMeshGeometry(terrainMesh, this.createSurfaceView());
+      refreshTerrainMeshGeometry(terrainMesh, this.createSurfaceView(), stripHeights);
     }
+  }
+
+  public computeOuterStripHeights(): Float32Array[] {
+    const ranges = getOuterStripRanges(this.surfaceCols, this.surfaceRows);
+    return ranges.map(([ixA, ixB, izA, izB]) => {
+      const nx = ixB - ixA + 1;
+      const nz = izB - izA + 1;
+      const heights = new Float32Array(nx * nz);
+      for (let j = 0; j < nz; j++) {
+        for (let i = 0; i < nx; i++) {
+          const x = this.surfaceX0 + (ixA + i) * OUTER_STEP;
+          const z = this.surfaceZ0 + (izA + j) * OUTER_STEP;
+          heights[j * nx + i] = this.computeHeight(x, z);
+        }
+      }
+      return heights;
+    });
   }
 
   private async loadDem(onStatus?: (label: string) => void, baseUrl = ''): Promise<void> {

@@ -1,7 +1,7 @@
 /**
  * @file meshBatch.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -12,8 +12,8 @@
  * exponentially growing Float32Array buffers, exposing both Transferable raw buffers for Web
  * Worker offloading and direct THREE.BufferGeometry assembly.
  *
- * @since 09/12/2026demLoader
- * @updated 10/12/2026
+ * @since 09/12/2026
+ * @updated 23/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -192,7 +192,7 @@ export class BatchArrays {
 export class RibbonArrays {
   private posBuf = new TypedFloatBuffer(4096);
   private normBuf = new TypedFloatBuffer(4096);
-  private uvBuf = new TypedFloatBuffer(2048);
+  private uvBuf: TypedFloatBuffer | null = null;
   private colBuf = new TypedFloatBuffer(4096);
 
   public pushRawTri(
@@ -225,6 +225,7 @@ export class RibbonArrays {
     }
 
     if (includeUv) {
+      if (!this.uvBuf) this.uvBuf = new TypedFloatBuffer(2048);
       const uIdx = this.uvBuf.ensure(6);
       const u = this.uvBuf.data;
       u[uIdx] = u0; u[uIdx + 1] = v0;
@@ -392,7 +393,7 @@ export class RibbonArrays {
     return {
       pos: this.posBuf.toTrimmed(),
       norm: this.normBuf.toTrimmed(),
-      uv: includeUv ? this.uvBuf.toTrimmed() : null,
+      uv: includeUv && this.uvBuf ? this.uvBuf.toTrimmed() : null,
       col: this.colBuf.toTrimmed(),
     };
   }

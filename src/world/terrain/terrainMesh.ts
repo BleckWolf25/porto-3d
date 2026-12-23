@@ -1,7 +1,7 @@
 /**
  * @file terrainMesh.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * colors, and in-place geometry refresh after OSM water polygon terrain clamping.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 23/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -22,7 +22,7 @@ import type { WorldBoundsXZ } from '../../geo/projection.ts';
 // ---------- CONSTANTS
 
 export const SURFACE_CELL = 8;
-const OUTER_STEP = SURFACE_CELL * 4;
+export const OUTER_STEP = SURFACE_CELL * 4;
 const OUTER_PAD_LAND = 2200;
 const OUTER_PAD_WEST = 200;
 const SKIRT_DEPTH = 30;
@@ -234,6 +234,24 @@ function buildSkirt(view: TerrainSurfaceView): THREE.BufferGeometry {
 
 // ---------- PUBLIC API / EXPORTS
 
+export function getOuterStripRanges(
+  surfaceCols: number,
+  surfaceRows: number
+): Array<[number, number, number, number]> {
+  const innerIx = (surfaceCols - 1) / 4;
+  const innerIz = (surfaceRows - 1) / 4;
+  const ixMin = -Math.round(OUTER_PAD_WEST / OUTER_STEP);
+  const ixMax = innerIx + Math.round(OUTER_PAD_LAND / OUTER_STEP);
+  const izMin = -Math.round(OUTER_PAD_LAND / OUTER_STEP);
+  const izMax = innerIz + Math.round(OUTER_PAD_LAND / OUTER_STEP);
+  return [
+    [ixMin, ixMax, izMin, 0],
+    [ixMin, ixMax, innerIz, izMax],
+    [innerIx, ixMax, 0, innerIz],
+    [ixMin, 0, 0, innerIz],
+  ];
+}
+
 export function buildTerrainInnerGeometry(view: TerrainSurfaceView): THREE.BufferGeometry {
   const { surfaceCols: cols, surfaceRows: rows, surface, surfaceX0, surfaceZ0, bounds } = view;
   const positions = new Float32Array(cols * rows * 3);
@@ -306,18 +324,7 @@ export function createTerrainMeshGroup(view: TerrainSurfaceView): THREE.Group {
   });
   group.add(new THREE.Mesh(buildSkirt(view), skirtMat));
 
-  const innerIx = (view.surfaceCols - 1) / 4;
-  const innerIz = (view.surfaceRows - 1) / 4;
-  const ixMin = -Math.round(OUTER_PAD_WEST / OUTER_STEP);
-  const ixMax = innerIx + Math.round(OUTER_PAD_LAND / OUTER_STEP);
-  const izMin = -Math.round(OUTER_PAD_LAND / OUTER_STEP);
-  const izMax = innerIz + Math.round(OUTER_PAD_LAND / OUTER_STEP);
-  const strips: Array<[number, number, number, number]> = [
-    [ixMin, ixMax, izMin, 0],
-    [ixMin, ixMax, innerIz, izMax],
-    [innerIx, ixMax, 0, innerIz],
-    [ixMin, 0, 0, innerIz],
-  ];
+  const strips = getOuterStripRanges(view.surfaceCols, view.surfaceRows);
   for (let sIdx = 0; sIdx < strips.length; sIdx++) {
     const [a, b, c, d] = strips[sIdx];
     const g = buildLatticeStrip(view, a, b, c, d);
@@ -330,7 +337,11 @@ export function createTerrainMeshGroup(view: TerrainSurfaceView): THREE.Group {
   return group;
 }
 
-export function refreshTerrainMeshGeometry(group: THREE.Group | null, view: TerrainSurfaceView): void {
+export function refreshTerrainMeshGeometry(
+  group: THREE.Group | null,
+  view: TerrainSurfaceView,
+  stripHeights?: Float32Array[]
+): void {
   if (!group) return;
   const core = group.getObjectByName('porto-terrain-core') as THREE.Mesh | undefined;
   if (core?.geometry) {
@@ -348,10 +359,17 @@ export function refreshTerrainMeshGeometry(group: THREE.Group | null, view: Terr
     const strip = group.getObjectByName(`porto-terrain-strip-${sIdx}`) as THREE.Mesh | undefined;
     if (!strip?.geometry) continue;
     const pos = strip.geometry.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const vx = pos.getX(i);
-      const vz = pos.getZ(i);
-      pos.setY(i, view.computeHeight(vx, vz));
+    const precomputed = stripHeights?.[sIdx];
+    if (precomputed && precomputed.length === pos.count) {
+      for (let i = 0; i < pos.count; i++) {
+        pos.setY(i, precomputed[i]);
+      }
+    } else {
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vz = pos.getZ(i);
+        pos.setY(i, view.computeHeight(vx, vz));
+      }
     }
     pos.needsUpdate = true;
     strip.geometry.computeVertexNormals();

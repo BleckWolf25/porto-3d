@@ -1,7 +1,7 @@
 /**
  * @file cityBuilder.worker.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * geometry buffers back to the main thread with zero-copy ArrayBuffer transferables.
  *
  * @since 10/12/2026
- * @updated 10/12/2026
+ * @updated 23/12/2026
  */
 // ---------- IMPORTS
 import type * as THREE from 'three';
@@ -54,6 +54,7 @@ export type WorkerResponse =
   | {
       type: 'city-ready';
       surface: Float32Array;
+      stripHeights: Float32Array[];
       waterBuffers: RawGeometryBuffers | null;
       waterPolygonsCount: number;
       buildings: CityBuildingsBufferResult;
@@ -166,7 +167,8 @@ async function fetchQueueAndRebuild(queue: ChunkBounds[], origin: string): Promi
   const generationTimeMs = Math.round(performance.now() - t0);
 
   const finalSurf = terrain.surface!.slice();
-  const transfer: Transferable[] = [finalSurf.buffer];
+  const stripHeights = terrain.computeOuterStripHeights();
+  const transfer: Transferable[] = [finalSurf.buffer, ...stripHeights.map((a) => a.buffer)];
   if (waterBuffers) {
     transfer.push(waterBuffers.pos.buffer, waterBuffers.norm.buffer);
     if (waterBuffers.uv) transfer.push(waterBuffers.uv.buffer);
@@ -185,6 +187,7 @@ async function fetchQueueAndRebuild(queue: ChunkBounds[], origin: string): Promi
     {
       type: 'city-ready',
       surface: finalSurf,
+      stripHeights,
       waterBuffers,
       waterPolygonsCount: waterResult.polygonCount,
       buildings,

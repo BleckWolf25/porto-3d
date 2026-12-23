@@ -1,7 +1,7 @@
 /**
  * @file roads.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -14,7 +14,7 @@
  * for Web Worker offloading.
  *
  * @since 09/12/2026
- * @updated 10/12/2026
+ * @updated 23/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -623,11 +623,8 @@ export function assembleRoadsAndParksFromBuffers(
     const crownGeom = new THREE.IcosahedronGeometry(2.3, 1);
     crownGeom.translate(0, 4.1, 0);
 
-    const trunkMat = new THREE.MeshStandardMaterial({ color: '#4c3a2b', roughness: 0.95 });
-    const crownMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88 });
-
-    const trunks = new THREE.InstancedMesh(trunkGeom, trunkMat, treeCount);
-    const crowns = new THREE.InstancedMesh(crownGeom, crownMat, treeCount);
+    const trunks = new THREE.InstancedMesh(trunkGeom, materials.treeTrunk, treeCount);
+    const crowns = new THREE.InstancedMesh(crownGeom, materials.treeCrown, treeCount);
     trunks.name = 'osm-tree-trunks';
     crowns.name = 'osm-tree-crowns';
     trunks.castShadow = true;
