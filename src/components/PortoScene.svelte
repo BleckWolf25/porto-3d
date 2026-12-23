@@ -1,48 +1,33 @@
 <!--
   @file PortoScene.svelte
 
-  @version 2.0.0
+  @version 2.1.0
   @author BleckWolf25
   @license MIT
 
-  @summary Core Threlte 3D scene orchestrating Porto terrain, stitched water, landmarks, and worker city generation.
+  @summary Core Threlte 3D scene orchestrating Porto terrain, stitched water, landmarks, and city loading.
 
   @description
-  Hydrates terrain and landmarks immediately from Web Worker surface generation or HMR worldCache,
-  streams all 24 spatial OSM tiles off-thread into 4x3 frustum-culled spatial sectors, supports
-  instantaneous Sky/environment toggling between Full City and Landmarks-Only mode without shader
-  recompilation, gates shadow-map updates to dirty state changes, and uses district-level Vite HMR
-  swapping for <50 ms landmark iteration.
+  Delegates Web Worker / HMR cache / fallback loading to cityLoader.ts, supports instantaneous
+  Sky/environment toggling between Full City and Landmarks-Only mode without shader recompilation,
+  gates shadow-map updates to dirty state changes, and throttles diagnostic updates while orbiting.
 
   @since 09/12/2026
-  @updated 10/12/2026
+  @updated 23/12/2026
 -->
 <script lang="ts">
   // ---------- IMPORTS
+  import { onMount } from 'svelte';
   import * as THREE from 'three';
   import type { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js';
   import { T, useTask, useThrelte } from '@threlte/core';
   import { OrbitControls, Sky } from '@threlte/extras';
-  import { getChunkBoundsList, lonLatToXZ, xzToLonLat, type ChunkBounds } from '../geo/projection.ts';
-  import { TerrainSystem } from '../world/terrain.ts';
+  import { lonLatToXZ, xzToLonLat } from '../geo/projection.ts';
+  import type { TerrainSystem } from '../world/terrain.ts';
   import { getSharedCityMaterials } from '../world/materials.ts';
-  import { attachOsmWaterGeometry, createDouroRiverGroup } from '../world/river.ts';
-  import { fetchOsmChunk, type NormalizedOsmChunk } from '../world/osmFetcher.ts';
-  import { WaterStitcher } from '../world/osm/waterStitcher.ts';
-  import {
-    assembleBuildingSectorsFromBuffers,
-    buildMergedCityBuildings,
-  } from '../world/buildings.ts';
-  import {
-    assembleRoadsAndParksFromBuffers,
-    buildMergedRoadsAndParks,
-  } from '../world/roads.ts';
-  import { disposeObject3D } from '../world/dispose.ts';
-  import { getCachedCityWorld, setCachedCityWorld } from '../world/worldCache.ts';
-  import { clearHotLandmarksBinding, createHotLandmarksGroup } from '../landmarks/hotLandmarks.ts';
+  import { startCityWorldLoader, type CityLoaderHandle } from '../world/cityLoader.ts';
   import { CAMERA_PRESETS, LANDMARK_CATALOG, type CameraPreset } from '../landmarks/landmarkRegistry.ts';
   import { resolveEffectiveLayerVisibility } from '../state/cityViewState.ts';
-  import type { WorkerRequest, WorkerResponse } from '../workers/cityBuilder.worker.ts';
   import type {
     LayersState,
     LightingConfig,
@@ -51,8 +36,6 @@
     SceneDiagnostics,
     ViewMode,
   } from '../types.ts';
-  import { onMount } from 'svelte';
-  import { SvelteMap } from 'svelte/reactivity';
 
   // ---------- TYPES
   interface Props {
@@ -76,9 +59,10 @@
     duration: number;
   }
 
-// ---------- CONSTANTS
+  // ---------- CONSTANTS
   const SHADOW_HALF = 850;
   const ISOLATED_SHADOW_HALF = 120;
+  const DIAGNOSTICS_THROTTLE_MS = 200;
 
   function activeShadowHalf(): number {
     return isolatedLandmarkId ? ISOLATED_SHADOW_HALF : SHADOW_HALF;
@@ -126,11 +110,11 @@
   let lastShadowY = Number.NaN;
   let lastShadowZ = Number.NaN;
   let lastWireframe = false;
+  let lastDiagnosticsUpdate = 0;
   let skyMeshRef: THREE.Object3D | null = null;
 
   let activeTween: TweenState | null = null;
-  let failedTiles: ChunkBounds[] = [];
-  let retryHandler: (() => Promise<void>) | null = null;
+  let loaderHandle: CityLoaderHandle | null = null;
   let currentPresetId = CAMERA_PRESETS[0].id;
   let lastBuildingsCount = 0;
   let lastWaterPolygonsCount = 0;
@@ -213,13 +197,16 @@
     if (!cameraRef || !controlsRef || !terrain) return;
 
     if (effectiveLayers.terrain) {
-      const minCamY = Math.max(2.5, terrain.sampleElevation(cameraRef.position.x, cameraRef.position.z) + 2.5);
+      const minCamY = Math.max(
+        2.5,
+        terrain.sampleElevation(cameraRef.position.x, cameraRef.position.z) + 2.5
+      );
       if (cameraRef.position.y < minCamY) {
         cameraRef.position.y = minCamY;
       }
     }
 
-if (sunLightRef) {
+    if (sunLightRef) {
       const texel = (activeShadowHalf() * 2) / 2048;
       const nx = Math.round(controlsRef.target.x / texel) * texel;
       const ny = Math.round(controlsRef.target.y / texel) * texel;
@@ -239,7 +226,12 @@ if (sunLightRef) {
     const gps = xzToLonLat(controlsRef.target.x, controlsRef.target.z);
     const elev = terrain.sampleElevation(controlsRef.target.x, controlsRef.target.z);
     onTargetMove?.(gps.lat, gps.lon, elev);
-    emitDiagnostics();
+
+    const now = performance.now();
+    if (now - lastDiagnosticsUpdate >= DIAGNOSTICS_THROTTLE_MS) {
+      lastDiagnosticsUpdate = now;
+      emitDiagnostics();
+    }
   }
 
   // ---------- REACTIVE EFFECTS
@@ -286,7 +278,7 @@ if (sunLightRef) {
     invalidate();
   });
 
-$effect(() => {
+  $effect(() => {
     applyLandmarkIsolation(isolatedLandmarkId);
     if (sunLightRef) {
       const half = activeShadowHalf();
@@ -405,17 +397,11 @@ $effect(() => {
   }
 
   function retryFailedTiles(): void {
-    if (failedTiles.length > 0 && retryHandler) {
-      void retryHandler();
-    }
+    loaderHandle?.retryFailedTiles();
   }
 
   // ---------- LIFECYCLE
   onMount(() => {
-    let destroyed = false;
-    let activeWorker: Worker | null = null;
-    const mats = getSharedCityMaterials();
-
     const api: PortoSceneApi = {
       flyToPreset,
       flyToLandmark,
@@ -428,358 +414,59 @@ $effect(() => {
       },
     };
 
-    const handleLandmarkHmrSwap = (): void => {
-      applyLandmarkIsolation(isolatedLandmarkId);
-      if (lightingConfig.wireframe) {
-        applyWireframeSetting(true, true);
-      }
-      markShadowsDirty();
-      emitDiagnostics();
-      invalidate();
-    };
+    loaderHandle = startCityWorldLoader({
+      materials: getSharedCityMaterials(),
+      onDemStatus: (label) => onDemStatus?.(label),
+      onOsmProgress: (info) => onOsmProgress?.(info),
+      onTerrainReady: (objects) => {
+        terrain = objects.terrain;
+        terrainMesh = objects.terrainMesh;
+        riverGroup = objects.riverGroup;
+        landmarksGroup = objects.landmarksGroup;
+        buildingsGroup = objects.buildingsGroup;
+        roadsGroup = objects.roadsGroup;
+        parksGroup = objects.parksGroup;
 
-    const cached = getCachedCityWorld();
-    if (cached) {
-      terrain = cached.terrain;
-      terrainMesh = cached.terrainMesh;
-      riverGroup = cached.riverGroup;
-      buildingsGroup = cached.buildingsGroup;
-      roadsGroup = cached.roadsGroup;
-      parksGroup = cached.parksGroup;
-      landmarksGroup = createHotLandmarksGroup(cached.terrain, mats, handleLandmarkHmrSwap);
+        applyPresetImmediate(CAMERA_PRESETS[0]);
+        applyLandmarkIsolation(isolatedLandmarkId);
+        markShadowsDirty();
+        onReady?.(api);
+        invalidate();
+      },
+      onCityReady: (stats) => {
+        lastBuildingsCount = stats.buildingsCount;
+        lastWaterPolygonsCount = stats.waterPolygonsCount;
+        lastSkippedDuplicates = stats.skippedDuplicates;
+        lastGenDurationMs = stats.generationTimeMs;
 
-      lastBuildingsCount = cached.buildingsCount;
-      lastWaterPolygonsCount = cached.waterPolygonsCount;
-      lastSkippedDuplicates = cached.skippedDuplicates;
-      lastGenDurationMs = cached.generationTimeMs;
-
-      onDemStatus?.(cached.terrain.sourceLabel);
-      onOsmProgress?.({
-        totalBuildings: cached.buildingsCount,
-        completedTiles: cached.completedTiles,
-        failedCount: 0,
-        totalTiles: cached.totalTiles,
-      });
-      applyPresetImmediate(CAMERA_PRESETS[0]);
-      applyLandmarkIsolation(isolatedLandmarkId);
-      if (lightingConfig.wireframe) applyWireframeSetting(true, true);
-      markShadowsDirty();
-      emitDiagnostics();
-      onReady?.(api);
-      invalidate();
-
-      return () => {
-        destroyed = true;
-        tweenTask.stop();
-        clearHotLandmarksBinding();
-        disposeObject3D(landmarksGroup, false);
-      };
-    }
-
-    async function initFallbackMainThread(): Promise<void> {
-      const t = new TerrainSystem();
-      await t.init((label) => {
-        if (!destroyed) onDemStatus?.(label);
-      });
-      if (destroyed) return;
-
-      const tMesh = t.createTerrainMesh();
-      const rGroup = createDouroRiverGroup(mats);
-      const lGroup = createHotLandmarksGroup(t, mats, handleLandmarkHmrSwap);
-      const bGroup = new THREE.Group();
-      bGroup.name = 'layer-buildings';
-      const rdGroup = new THREE.Group();
-      rdGroup.name = 'layer-roads';
-      const pGroup = new THREE.Group();
-      pGroup.name = 'layer-parks';
-
-      terrain = t;
-      terrainMesh = tMesh;
-      riverGroup = rGroup;
-      landmarksGroup = lGroup;
-      buildingsGroup = bGroup;
-      roadsGroup = rdGroup;
-      parksGroup = pGroup;
-
-      onDemStatus?.(t.sourceLabel);
-      applyPresetImmediate(CAMERA_PRESETS[0]);
-      applyLandmarkIsolation(isolatedLandmarkId);
-      markShadowsDirty();
-      onReady?.(api);
-      invalidate();
-
-      const chunks = getChunkBoundsList();
-      const loadedChunks = new SvelteMap<string, NormalizedOsmChunk>();
-      let completedTiles = 0;
-      const yieldFrame = (): Promise<void> => new Promise((res) => setTimeout(res, 0));
-
-      async function rebuildMergedCity(): Promise<void> {
-        if (destroyed) return;
-        const startTime = performance.now();
-        const chunkList = Array.from(loadedChunks.values());
-
-        onOsmProgress?.({
-          totalBuildings: lastBuildingsCount,
-          completedTiles,
-          failedCount: failedTiles.length,
-          totalTiles: chunks.length,
-          phaseLabel: 'Stitching water multipolygons...',
-        });
-        const stitcher = new WaterStitcher();
-        for (let i = 0; i < chunkList.length; i++) stitcher.ingestChunk(chunkList[i]);
-        const waterResult = stitcher.finalize();
-        lastWaterPolygonsCount = waterResult.polygonCount;
-        attachOsmWaterGeometry(rGroup, waterResult.geometry, mats.riverWater);
-        t.applyWaterPolygons(waterResult.isPointInWaterXZ, tMesh);
-        await yieldFrame();
-        if (destroyed) return;
-
-        for (const grp of [bGroup, rdGroup, pGroup]) {
-          while (grp.children.length > 0) {
-            const child = grp.children[0];
-            grp.remove(child);
-            disposeObject3D(child, false);
-          }
-        }
-
-        const bRes = await buildMergedCityBuildings(chunkList, t, mats, yieldFrame);
-        if (destroyed) return;
-        bGroup.add(bRes.group);
-        lastBuildingsCount = bRes.count;
-        lastSkippedDuplicates = bRes.skippedDuplicates;
-
-        const rRes = await buildMergedRoadsAndParks(chunkList, t, mats, yieldFrame);
-        if (destroyed) return;
-        rdGroup.add(rRes.roadsGroup);
-        pGroup.add(rRes.parksGroup);
-
-        lastGenDurationMs = performance.now() - startTime;
-        if (lightingConfig.wireframe) applyWireframeSetting(true, true);
-        if (failedTiles.length === 0) {
-          setCachedCityWorld({
-            terrain: t,
-            terrainMesh: tMesh,
-            riverGroup: rGroup,
-            buildingsGroup: bGroup,
-            roadsGroup: rdGroup,
-            parksGroup: pGroup,
-            buildingsCount: lastBuildingsCount,
-            waterPolygonsCount: lastWaterPolygonsCount,
-            skippedDuplicates: lastSkippedDuplicates,
-            generationTimeMs: lastGenDurationMs,
-            totalTiles: chunks.length,
-            completedTiles,
-          });
+        if (lightingConfig.wireframe) {
+          applyWireframeSetting(true, true);
         }
         onOsmProgress?.({
-          totalBuildings: lastBuildingsCount,
-          completedTiles,
-          failedCount: failedTiles.length,
-          totalTiles: chunks.length,
+          totalBuildings: stats.buildingsCount,
+          completedTiles: stats.completedTiles,
+          failedCount: stats.failedCount,
+          totalTiles: stats.totalTiles,
         });
         markShadowsDirty();
         emitDiagnostics();
         invalidate();
-      }
-
-      async function fetchQueue(queue: ChunkBounds[]): Promise<void> {
-        let cursor = 0;
-        const newFailed: ChunkBounds[] = [];
-        async function worker(): Promise<void> {
-          while (cursor < queue.length && !destroyed) {
-            const chunk = queue[cursor++];
-            try {
-              const data = await fetchOsmChunk(chunk);
-              if (destroyed) return;
-              loadedChunks.set(chunk.id, data);
-              completedTiles = loadedChunks.size;
-            } catch {
-              newFailed.push(chunk);
-            }
-            if (!destroyed) {
-              onOsmProgress?.({
-                totalBuildings: lastBuildingsCount,
-                completedTiles,
-                failedCount: newFailed.length,
-                totalTiles: chunks.length,
-              });
-            }
-          }
+      },
+      onLandmarkHmrSwap: () => {
+        applyLandmarkIsolation(isolatedLandmarkId);
+        if (lightingConfig.wireframe) {
+          applyWireframeSetting(true, true);
         }
-        await Promise.all(Array.from({ length: 4 }, () => worker()));
-        if (!destroyed) {
-          failedTiles = newFailed;
-          await rebuildMergedCity();
-        }
-      }
-
-      retryHandler = async () => {
-        if (failedTiles.length === 0) return;
-        await fetchQueue(failedTiles.slice());
-      };
-
-      await fetchQueue(chunks);
-    }
-
-    if (typeof Worker !== 'undefined') {
-      const t = new TerrainSystem();
-      const totalTiles = getChunkBoundsList().length;
-      const bGroup = new THREE.Group();
-      bGroup.name = 'layer-buildings';
-      const rdGroup = new THREE.Group();
-      rdGroup.name = 'layer-roads';
-      const pGroup = new THREE.Group();
-      pGroup.name = 'layer-parks';
-
-      try {
-        activeWorker = new Worker(new URL('../workers/cityBuilder.worker.ts', import.meta.url), {
-          type: 'module',
-        });
-
-        activeWorker.onmessage = (event: MessageEvent<WorkerResponse>) => {
-          if (destroyed) return;
-          const msg = event.data;
-
-          if (msg.type === 'dem-status') {
-            onDemStatus?.(msg.label);
-          } else if (msg.type === 'terrain-ready') {
-            t.hydrateSurface(msg);
-            const tMesh = t.createTerrainMesh();
-            const rGroup = createDouroRiverGroup(mats);
-            const lGroup = createHotLandmarksGroup(t, mats, handleLandmarkHmrSwap);
-
-            terrain = t;
-            terrainMesh = tMesh;
-            riverGroup = rGroup;
-            landmarksGroup = lGroup;
-            buildingsGroup = bGroup;
-            roadsGroup = rdGroup;
-            parksGroup = pGroup;
-
-            onDemStatus?.(t.sourceLabel);
-            applyPresetImmediate(CAMERA_PRESETS[0]);
-            applyLandmarkIsolation(isolatedLandmarkId);
-            markShadowsDirty();
-            onReady?.(api);
-            invalidate();
-          } else if (msg.type === 'osm-progress') {
-            onOsmProgress?.({
-              ...msg.payload,
-              totalBuildings: lastBuildingsCount,
-            });
-          } else if (msg.type === 'city-ready') {
-            t.updateSurfaceArray(msg.surface, terrainMesh);
-
-            if (riverGroup) {
-              let waterGeom: THREE.BufferGeometry | null = null;
-              if (msg.waterBuffers) {
-                waterGeom = new THREE.BufferGeometry();
-                waterGeom.setAttribute('position', new THREE.BufferAttribute(msg.waterBuffers.pos, 3));
-                waterGeom.setAttribute('normal', new THREE.BufferAttribute(msg.waterBuffers.norm, 3));
-                if (msg.waterBuffers.uv) {
-                  waterGeom.setAttribute('uv', new THREE.BufferAttribute(msg.waterBuffers.uv, 2));
-                }
-                waterGeom.computeBoundingSphere();
-              }
-              attachOsmWaterGeometry(riverGroup, waterGeom, mats.riverWater);
-            }
-
-            for (const grp of [bGroup, rdGroup, pGroup]) {
-              while (grp.children.length > 0) {
-                const child = grp.children[0];
-                grp.remove(child);
-                disposeObject3D(child, false);
-              }
-            }
-
-            const bRes = assembleBuildingSectorsFromBuffers(msg.buildings, mats);
-            bGroup.add(bRes.group);
-            const rRes = assembleRoadsAndParksFromBuffers(msg.roadsAndParks, mats);
-            rdGroup.add(rRes.roadsGroup);
-            pGroup.add(rRes.parksGroup);
-
-            lastBuildingsCount = bRes.count;
-            lastWaterPolygonsCount = msg.waterPolygonsCount;
-            lastSkippedDuplicates = bRes.skippedDuplicates;
-            lastGenDurationMs = msg.generationTimeMs;
-            failedTiles = msg.failedTiles;
-
-            if (lightingConfig.wireframe) applyWireframeSetting(true, true);
-
-            const completedTiles = totalTiles - failedTiles.length;
-            if (failedTiles.length === 0 && terrainMesh && riverGroup) {
-              setCachedCityWorld({
-                terrain: t,
-                terrainMesh,
-                riverGroup,
-                buildingsGroup: bGroup,
-                roadsGroup: rdGroup,
-                parksGroup: pGroup,
-                buildingsCount: lastBuildingsCount,
-                waterPolygonsCount: lastWaterPolygonsCount,
-                skippedDuplicates: lastSkippedDuplicates,
-                generationTimeMs: lastGenDurationMs,
-                totalTiles,
-                completedTiles,
-              });
-              activeWorker?.terminate();
-              activeWorker = null;
-            }
-
-            onOsmProgress?.({
-              totalBuildings: lastBuildingsCount,
-              completedTiles,
-              failedCount: failedTiles.length,
-              totalTiles,
-            });
-            markShadowsDirty();
-            emitDiagnostics();
-            invalidate();
-          }
-        };
-
-        activeWorker.onerror = () => {
-          if (destroyed) return;
-          activeWorker?.terminate();
-          activeWorker = null;
-          if (!terrain) {
-            void initFallbackMainThread();
-          }
-        };
-
-        retryHandler = async () => {
-          if (!activeWorker || failedTiles.length === 0) return;
-          activeWorker.postMessage({
-            type: 'retry',
-            origin: window.location.origin,
-            tiles: failedTiles.slice(),
-          } satisfies WorkerRequest);
-        };
-
-        activeWorker.postMessage({
-          type: 'start',
-          origin: window.location.origin,
-        } satisfies WorkerRequest);
-      } catch {
-        void initFallbackMainThread();
-      }
-    } else {
-      void initFallbackMainThread();
-    }
+        markShadowsDirty();
+        emitDiagnostics();
+        invalidate();
+      },
+    });
 
     return () => {
-      destroyed = true;
       tweenTask.stop();
-      activeWorker?.terminate();
-      clearHotLandmarksBinding();
-      disposeObject3D(landmarksGroup, false);
-      if (!getCachedCityWorld()) {
-        disposeObject3D(terrainMesh, false);
-        disposeObject3D(riverGroup, false);
-        disposeObject3D(buildingsGroup, false);
-        disposeObject3D(roadsGroup, false);
-        disposeObject3D(parksGroup, false);
-      }
+      loaderHandle?.destroy();
+      loaderHandle = null;
     };
   });
 </script>
