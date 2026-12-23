@@ -1,17 +1,19 @@
 /**
  * @file igrejaSantoIldefonso.ts
  *
- * @version 0.4.0
+ * @version 1.0.0
  * @author BleckWolf25
  * @license MIT
  *
  * @summary Exclusion footprints and catalog entry for Igreja de Santo Ildefonso.
  *
  * @description
- * Spatial exclusion data and the inspectable catalog entry for Igreja de Santo Ildefonso.
+ * Spatial exclusion data aligned with the elevated adro terrace, 22-step Praça da Batalha
+ * staircase, hollow twin towers, octagonal nave, rear chancel, and side annexes (rotY = -0.17),
+ * plus the hero inspection camera framing the SSW azulejo facade.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 23/12/2026
  */
 // ---------- IMPORTS
 import type { LandmarkCatalogEntry, LandmarkExclusion } from '../../types.ts';
@@ -21,11 +23,11 @@ import type { LandmarkCatalogEntry, LandmarkExclusion } from '../../types.ts';
 export const igrejaSantoIldefonsoExclusions: LandmarkExclusion[] = [
   {
     id: 'santo-ildefonso',
-    lon: -8.60664,
-    lat: 41.14609,
-    halfW: 11.5,
-    halfD: 20.5,
-    rotY: 0.1,
+    lon: -8.60663,
+    lat: 41.14607,
+    halfW: 12.2,
+    halfD: 23.0,
+    rotY: -0.17,
     namePatterns: ['santo ildefonso'],
   },
 ];
@@ -35,8 +37,8 @@ export const igrejaSantoIldefonsoCatalog: LandmarkCatalogEntry = {
   name: 'Igreja de Santo Ildefonso',
   zone: 'Historic Center',
   lon: -8.60663,
-  lat: 41.14605,
-  targetYOffset: 14,
-  inspectOffset: [-68, 46, -74],
+  lat: 41.14607,
+  targetYOffset: 15,
+  inspectOffset: [-18, 16, 56],
   meshNames: ['igreja-santo-ildefonso'],
 };
