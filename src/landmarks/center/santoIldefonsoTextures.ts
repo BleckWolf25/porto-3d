@@ -1,7 +1,7 @@
 /**
  * @file santoIldefonsoTextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -15,11 +15,11 @@
  * non-shared so HMR district swaps dispose them cleanly.
  *
  * @since 23/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { makeCanvas } from '../../world/materials/canvasUtils.ts';
+import { createCanvasTexture, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 
@@ -53,31 +53,6 @@ export interface SantoIldefonsoPalette {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function makeTexture(
-  canvas: HTMLCanvasElement,
-  isColor: boolean,
-  repeat = false
-): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
-  return tex;
-}
-
 function drawTileGrid(ctx: CanvasRenderingContext2D, w: number, h: number, step: number): void {
   ctx.strokeStyle = 'rgba(72, 92, 118, 0.24)';
   ctx.lineWidth = 1;
@@ -215,8 +190,8 @@ function makeGraniteMaps(baseHex: string, seed: number, heavyPatina: boolean): {
   }
 
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -257,8 +232,8 @@ function makeRedPlasterMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.Canvas
   }
 
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -318,8 +293,8 @@ function makeTerracottaMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.Canvas
   }
 
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -508,7 +483,7 @@ function makeTowerAzulejoTexture(variant: 'left' | 'right' | 'side'): THREE.Canv
   }
 
   drawTileGrid(ctx, w, h, 32);
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeCenterMedallionAzulejoTexture(side: 'left' | 'right'): THREE.CanvasTexture {
@@ -586,7 +561,7 @@ function makeCenterMedallionAzulejoTexture(side: 'left' | 'right'): THREE.Canvas
   }
 
   drawTileGrid(ctx, w, h, 32);
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeBelfryAzulejoStripTexture(): THREE.CanvasTexture {
@@ -618,7 +593,7 @@ function makeBelfryAzulejoStripTexture(): THREE.CanvasTexture {
   }
 
   drawTileGrid(ctx, w, h, 24);
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makePortalDoorTexture(): THREE.CanvasTexture {
@@ -688,7 +663,7 @@ function makePortalDoorTexture(): THREE.CanvasTexture {
     }
   }
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeInscriptionTexture(): THREE.CanvasTexture {
@@ -709,7 +684,7 @@ function makeInscriptionTexture(): THREE.CanvasTexture {
   ctx.fillText('• ILDEFONSE • PER • TE • VIVIT •', w * 0.5, 58);
   ctx.fillText('• DOMINA • MEA • MDCCXXX •', w * 0.5, 108);
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeCenterWindowTexture(): THREE.CanvasTexture {
@@ -756,7 +731,7 @@ function makeCenterWindowTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeSideWindowTexture(): THREE.CanvasTexture {
@@ -786,7 +761,7 @@ function makeSideWindowTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 // ---------- PUBLIC API / EXPORTS

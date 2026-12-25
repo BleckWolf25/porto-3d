@@ -1,7 +1,7 @@
 /**
  * @file casteloDoQueijoTextures.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -17,11 +17,16 @@
  * HMR disposal.
  *
  * @since 23/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { makeCanvas } from '../../world/materials/canvasUtils.ts';
+import {
+  createCanvasTexture,
+  drawToroidalBlotch,
+  makeCanvas,
+  mulberry32
+} from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 
@@ -50,56 +55,6 @@ export interface QueijoPalette {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function makeTexture(
-  canvas: HTMLCanvasElement,
-  isColor: boolean,
-  repeat = false
-): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
-  return tex;
-}
-
-function drawToroidalBlotch(
-  ctx: CanvasRenderingContext2D,
-  size: number,
-  px: number,
-  py: number,
-  pr: number,
-  innerRgba: string,
-  outerRgba: string
-): void {
-  for (const ox of [-size, 0, size]) {
-    for (const oy of [-size, 0, size]) {
-      const cx = px + ox;
-      const cy = py + oy;
-      if (cx + pr < 0 || cx - pr > size || cy + pr < 0 || cy - pr > size) continue;
-      const grad = ctx.createRadialGradient(cx, cy, 3, cx, cy, pr);
-      grad.addColorStop(0, innerRgba);
-      grad.addColorStop(1, outerRgba);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
-
 function makeCoastalGraniteMaps(
   baseHex: string,
   seed: number,
@@ -177,8 +132,8 @@ function makeCoastalGraniteMaps(
   }
 
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -226,8 +181,8 @@ function makeFineStoneMaps(baseHex: string, seed: number, withLichen = false): {
     ctx.fillRect(px, py, 1, 1);
   }
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -270,8 +225,8 @@ function makeFlagstoneMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasT
     );
   }
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -310,8 +265,8 @@ function makeTerracottaMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.Canvas
     bCtx.fillRect(0, y0, size, 3);
   }
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -340,7 +295,7 @@ function makeSkylightRoofTexture(): THREE.CanvasTexture {
     ctx.lineTo(size, y);
     ctx.stroke();
   }
-  const tex = makeTexture(canvas, true, true);
+  const tex = createCanvasTexture(canvas, true, true);
   tex.repeat.set(2, 1);
   return tex;
 }
@@ -359,7 +314,7 @@ function makeDrawbridgePlankTexture(): THREE.CanvasTexture {
     ctx.fillStyle = 'rgba(30,22,18,0.55)';
     ctx.fillRect(0, y, size, 2);
   }
-  return makeTexture(canvas, true, true);
+  return createCanvasTexture(canvas, true, true);
 }
 
 function makeGateDoorTexture(): THREE.CanvasTexture {
@@ -388,7 +343,7 @@ function makeGateDoorTexture(): THREE.CanvasTexture {
     ctx.arc(rx, 242, 14, 0, Math.PI * 2);
     ctx.stroke();
   }
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeCoatOfArmsTexture(): THREE.CanvasTexture {
@@ -428,7 +383,7 @@ function makeCoatOfArmsTexture(): THREE.CanvasTexture {
   ctx.fill();
   ctx.stroke();
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeBrassPlaqueTexture(): THREE.CanvasTexture {
@@ -446,7 +401,7 @@ function makeBrassPlaqueTexture(): THREE.CanvasTexture {
   ctx.fillText('ASSOCIAÇÃO', w * 0.5, 36);
   ctx.fillText('COMANDOS', w * 0.5, 56);
   ctx.fillText('PORTO', w * 0.5, 74);
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 // ---------- PUBLIC API / EXPORTS

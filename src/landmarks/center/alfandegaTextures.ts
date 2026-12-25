@@ -1,7 +1,7 @@
 /**
  * @file alfandegaTextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,11 +13,11 @@
  * makeCanvas from canvasUtils.ts.
  *
  * @since 23/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { makeCanvas } from '../../world/materials/canvasUtils.ts';
+import { makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
 import type { CityMaterials } from '../../world/materials.ts';
 
 // ---------- TYPES
@@ -41,18 +41,6 @@ export interface AlfandegaPalette {
 }
 
 // ---------- HELPER FUNCTIONS & PALETTE BUILDER
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 function makeGraniteMaps(rusticated: boolean): {
   map: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;

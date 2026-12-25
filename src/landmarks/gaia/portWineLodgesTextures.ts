@@ -1,7 +1,7 @@
 /**
  * @file portWineLodgesTextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -15,11 +15,11 @@
  * Graham's, Taylor's, Fonseca, Offley, Croft and Cockburn's).
  *
  * @since 24/12/2026
- * @updated 24/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { makeCanvas } from '../../world/materials/canvasUtils.ts';
+import { createCanvasTexture, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 export interface PortWinePalette {
@@ -63,27 +63,6 @@ export interface PortWinePalette {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function makeTexture(canvas: HTMLCanvasElement, isColor: boolean): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  return tex;
-}
-
 function makeMasonryMaps(
   baseHex: string,
   mortarHex: string,
@@ -149,7 +128,7 @@ function makeMasonryMaps(
     ctx.fillRect(px, py, 2, 2);
   }
 
-  return { map: makeTexture(cCol, true), bumpMap: makeTexture(cBump, false) };
+  return { map: createCanvasTexture(cCol, true, true), bumpMap: createCanvasTexture(cBump, false, true) };
 }
 
 function makeFineMaps(
@@ -185,7 +164,7 @@ function makeFineMaps(
     ctx.fillStyle = rand() > 0.5 ? 'rgba(28,26,22,0.06)' : 'rgba(244,240,232,0.06)';
     ctx.fillRect(px, py, 1, 1);
   }
-  return { map: makeTexture(cCol, true), bumpMap: makeTexture(cBump, false) };
+  return { map: createCanvasTexture(cCol, true, true), bumpMap: createCanvasTexture(cBump, false, true) };
 }
 
 function makeTileRoofMaps(baseR: number, baseG: number, baseB: number, seed: number): {
@@ -224,7 +203,7 @@ function makeTileRoofMaps(baseR: number, baseG: number, baseB: number, seed: num
     bCtx.fillStyle = '#202020';
     bCtx.fillRect(0, y0, size, 3);
   }
-  return { map: makeTexture(cCol, true), bumpMap: makeTexture(cBump, false) };
+  return { map: createCanvasTexture(cCol, true, true), bumpMap: createCanvasTexture(cBump, false, true) };
 }
 
 function makeFlagstoneMaps(seed: number): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
@@ -251,7 +230,7 @@ function makeFlagstoneMaps(seed: number): { map: THREE.CanvasTexture; bumpMap: T
       x += w;
     }
   }
-  return { map: makeTexture(cCol, true), bumpMap: makeTexture(cBump, false) };
+  return { map: createCanvasTexture(cCol, true, true), bumpMap: createCanvasTexture(cBump, false, true) };
 }
 
 function makeCalcadaMaps(seed: number): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
@@ -275,7 +254,7 @@ function makeCalcadaMaps(seed: number): { map: THREE.CanvasTexture; bumpMap: THR
       bCtx.fillRect(gx + 2, gy + 2, cell - 4, cell - 4);
     }
   }
-  return { map: makeTexture(cCol, true), bumpMap: makeTexture(cBump, false) };
+  return { map: createCanvasTexture(cCol, true, true), bumpMap: createCanvasTexture(cBump, false, true) };
 }
 
 function makeBarrelMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
@@ -301,7 +280,7 @@ function makeBarrelMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasText
   for (const hy of [14, 46, 82, 112]) {
     ctx.fillRect(0, hy, w, 5);
   }
-  return { map: makeTexture(cCol, true), bumpMap: makeTexture(cBump, false) };
+  return { map: createCanvasTexture(cCol, true, true), bumpMap: createCanvasTexture(cBump, false, true) };
 }
 
 interface SignStyle {

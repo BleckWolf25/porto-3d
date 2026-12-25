@@ -1,7 +1,7 @@
 /**
  * @file serraDoPilarTextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -16,11 +16,16 @@
  * Vite HMR disposal via disposeObject3D.
  *
  * @since 24/12/2026
- * @updated 24/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { makeCanvas } from '../../world/materials/canvasUtils.ts';
+import {
+  createCanvasTexture,
+  drawToroidalBlotch,
+  makeCanvas,
+  mulberry32
+} from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 
@@ -50,56 +55,6 @@ export interface SerraDoPilarPalette {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function makeTexture(
-  canvas: HTMLCanvasElement,
-  isColor: boolean,
-  repeat = true
-): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
-  return tex;
-}
-
-function drawToroidalBlotch(
-  ctx: CanvasRenderingContext2D,
-  size: number,
-  px: number,
-  py: number,
-  pr: number,
-  innerRgba: string,
-  outerRgba: string
-): void {
-  for (const ox of [-size, 0, size]) {
-    for (const oy of [-size, 0, size]) {
-      const cx = px + ox;
-      const cy = py + oy;
-      if (cx + pr < 0 || cx - pr > size || cy + pr < 0 || cy - pr > size) continue;
-      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, pr);
-      grad.addColorStop(0, innerRgba);
-      grad.addColorStop(1, outerRgba);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
-
 function makePlasterMaps(
   baseHex: string,
   seed: number,
@@ -136,8 +91,8 @@ function makePlasterMaps(
   }
 
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -194,8 +149,8 @@ function makeGraniteMaps(
   }
 
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -237,8 +192,8 @@ function makeTerracottaTileMaps(): {
     bCtx.fillRect(0, y0, size, 3);
   }
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -279,8 +234,8 @@ function makeZincCloisterRoofMaps(): {
   }
 
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -324,8 +279,8 @@ function makeSlabPavingMaps(
     );
   }
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -362,7 +317,7 @@ function makeMullionedWindowTexture(cols: number, rows: number, frameHex = '#dcd
     ctx.lineTo(w, y);
     ctx.stroke();
   }
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 // ---------- PUBLIC API / EXPORTS

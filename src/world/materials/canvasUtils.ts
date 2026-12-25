@@ -1,7 +1,7 @@
 /**
  * @file canvasUtils.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -9,10 +9,11 @@
  *
  * @description
  * Generates HTML5 canvas textures wrapped for Three.js PBR map pipelines (albedo, bump,
- * roughness) and produces crisp signage materials for Gaia port wine lodges.
+ * roughness), seeds deterministic noise, paints seam-free toroidal blotches, and produces
+ * crisp signage materials for Gaia port wine lodges.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -49,6 +50,55 @@ export function finalizeTexture(
   tex.repeat.set(repX, repY);
   tex.anisotropy = 4;
   return tex;
+}
+
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function createCanvasTexture(
+  canvas: HTMLCanvasElement,
+  isColor: boolean,
+  repeat: boolean
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  tex.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function drawToroidalBlotch(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  px: number,
+  py: number,
+  pr: number,
+  innerRgba: string,
+  outerRgba: string
+): void {
+  for (const ox of [-size, 0, size]) {
+    for (const oy of [-size, 0, size]) {
+      const cx = px + ox;
+      const cy = py + oy;
+      if (cx + pr < 0 || cx - pr > size || cy + pr < 0 || cy - pr > size) continue;
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, pr);
+      grad.addColorStop(0, innerRgba);
+      grad.addColorStop(1, outerRgba);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 }
 
 export function createSignMaterial(text: string, bgHex: string, fgHex: string): THREE.MeshStandardMaterial {

@@ -1,7 +1,7 @@
 /**
  * @file farolimDeFelgueirasTextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -16,11 +16,16 @@
  * textures stay non-shared for clean Vite HMR disposal via disposeObject3D.
  *
  * @since 24/12/2026
- * @updated 24/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { makeCanvas } from '../../world/materials/canvasUtils.ts';
+import {
+  createCanvasTexture,
+  drawToroidalBlotch,
+  makeCanvas,
+  mulberry32
+} from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 
@@ -44,56 +49,6 @@ export interface FarolimPalette {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function makeTexture(
-  canvas: HTMLCanvasElement,
-  isColor: boolean,
-  repeat = true
-): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
-  return tex;
-}
-
-function drawToroidalBlotch(
-  ctx: CanvasRenderingContext2D,
-  size: number,
-  px: number,
-  py: number,
-  pr: number,
-  innerRgba: string,
-  outerRgba: string
-): void {
-  for (const ox of [-size, 0, size]) {
-    for (const oy of [-size, 0, size]) {
-      const cx = px + ox;
-      const cy = py + oy;
-      if (cx + pr < 0 || cx - pr > size || cy + pr < 0 || cy - pr > size) continue;
-      const grad = ctx.createRadialGradient(cx, cy, 3, cx, cy, pr);
-      grad.addColorStop(0, innerRgba);
-      grad.addColorStop(1, outerRgba);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
-
 function makeTowerGraniteMaps(): {
   map: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
@@ -153,8 +108,8 @@ function makeTowerGraniteMaps(): {
   }
 
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -312,8 +267,8 @@ function makeParapetGraniteMaps(): {
     );
   }
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -367,9 +322,9 @@ function makeFlagstoneDeckMaps(): {
     );
   }
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
-    roughnessMap: makeTexture(cRough, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
+    roughnessMap: createCanvasTexture(cRough, false, true),
   };
 }
 
@@ -394,7 +349,7 @@ function makeFinePlasterMap(baseHex: string, seed: number): THREE.CanvasTexture 
     ctx.fillStyle = rand() > 0.5 ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.04)';
     ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 1, 1);
   }
-  return makeTexture(canvas, true, true);
+  return createCanvasTexture(canvas, true, true);
 }
 
 function makeTowerWindowTexture(frameHex: string): THREE.CanvasTexture {
@@ -427,7 +382,7 @@ function makeTowerWindowTexture(frameHex: string): THREE.CanvasTexture {
   ctx.fillRect(pad, pad + gh / 3 - 3, gw, 6);
   ctx.fillRect(pad, pad + (gh * 2) / 3 - 3, gw, 6);
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeRedDoorTexture(): THREE.CanvasTexture {
@@ -452,7 +407,7 @@ function makeRedDoorTexture(): THREE.CanvasTexture {
   ctx.fillRect(20, 24, w * 0.5 - 40, h - 54);
   ctx.fillRect(w * 0.5 + 20, 24, w * 0.5 - 40, h - 54);
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 // ---------- PUBLIC API / EXPORTS

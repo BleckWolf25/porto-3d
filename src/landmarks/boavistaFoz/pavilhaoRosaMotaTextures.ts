@@ -1,7 +1,7 @@
 /**
  * @file pavilhaoRosaMotaTextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -15,11 +15,16 @@
  * All textures stay non-shared so HMR district swaps dispose them cleanly.
  *
  * @since 23/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { makeCanvas } from '../../world/materials/canvasUtils.ts';
+import {
+  createCanvasTexture,
+  drawToroidalBlotch,
+  makeCanvas,
+  mulberry32
+} from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 
@@ -41,56 +46,6 @@ export interface RosaMotaPalette {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function makeTexture(
-  canvas: HTMLCanvasElement,
-  isColor: boolean,
-  repeat = false
-): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
-  return tex;
-}
-
-function drawToroidalBlotch(
-  ctx: CanvasRenderingContext2D,
-  size: number,
-  px: number,
-  py: number,
-  pr: number,
-  innerRgba: string,
-  outerRgba: string
-): void {
-  for (const ox of [-size, 0, size]) {
-    for (const oy of [-size, 0, size]) {
-      const cx = px + ox;
-      const cy = py + oy;
-      if (cx + pr < 0 || cx - pr > size || cy + pr < 0 || cy - pr > size) continue;
-      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, pr);
-      grad.addColorStop(0, innerRgba);
-      grad.addColorStop(1, outerRgba);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
-
 function makeDomeCladdingMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
   const size = 512;
   const [cCol, ctx] = makeCanvas(size, size);
@@ -133,9 +88,9 @@ function makeDomeCladdingMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.Canv
     bCtx.fillRect(x, 0, 1.5, size);
   }
 
-  const map = makeTexture(cCol, true, true);
+  const map = createCanvasTexture(cCol, true, true);
   map.repeat.set(8, 2);
-  const bumpMap = makeTexture(cBump, false, true);
+  const bumpMap = createCanvasTexture(cBump, false, true);
   bumpMap.repeat.set(8, 2);
   return { map, bumpMap };
 }
@@ -173,8 +128,8 @@ function makeFineConcreteMaps(baseHex: string, seed: number): {
   }
 
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -212,9 +167,9 @@ function makePlazaStoneMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.Canvas
     );
   }
 
-  const map = makeTexture(cCol, true, true);
+  const map = createCanvasTexture(cCol, true, true);
   map.repeat.set(6, 6);
-  const bumpMap = makeTexture(cBump, false, true);
+  const bumpMap = createCanvasTexture(cBump, false, true);
   bumpMap.repeat.set(6, 6);
   return { map, bumpMap };
 }
@@ -252,7 +207,7 @@ function makeLobbyCurtainTexture(): THREE.CanvasTexture {
   ctx.lineTo(810, 72);
   ctx.stroke();
 
-  const tex = makeTexture(canvas, true, true);
+  const tex = createCanvasTexture(canvas, true, true);
   tex.repeat.set(6, 1);
   return tex;
 }
@@ -272,7 +227,7 @@ function makeArenaSignTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#f2efe8';
   ctx.fillText('SUPER BOCK ARENA', w * 0.5, h * 0.55);
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 // ---------- PUBLIC API / EXPORTS

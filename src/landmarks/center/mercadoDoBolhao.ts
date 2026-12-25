@@ -1,7 +1,7 @@
 /**
  * @file mercadoDoBolhao.ts
  *
- * @version 3.1.0
+ * @version 3.1.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -21,13 +21,14 @@
  * 1939 transverse bridge; and linked multi-gable steel-and-glass market stall canopies.
  *
  * @since 09/12/2026
- * @updated 17/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { instancedBoxes, placeAtTerrain, StrutBatch, V } from '../helpers.ts';
+import { makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
 
 // ---------- CONSTANTS
 
@@ -377,27 +378,6 @@ class BolhaoBuilder {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Failed to create 2D context');
-  return [canvas, ctx];
-}
-
 function makeSlateShingleMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
   const size = 256;
   const [cCol, ctx] = makeCanvas(size, size);

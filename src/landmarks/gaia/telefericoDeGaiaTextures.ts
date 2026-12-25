@@ -1,7 +1,7 @@
 /**
  * @file telefericoDeGaiaTextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -18,7 +18,7 @@
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { makeCanvas } from '../../world/materials/canvasUtils.ts';
+import { createCanvasTexture, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 export interface TelefericoPalette {
@@ -63,29 +63,6 @@ export interface TelefericoPalette {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function canvasTexture(canvas: HTMLCanvasElement, isColor: boolean, repeat = true): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  if (repeat) {
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-  }
-  tex.anisotropy = 4;
-  return tex;
-}
-
 function makeBoardConcreteMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
   const size = 512;
   const [cCol, ctx] = makeCanvas(size, size);
@@ -141,7 +118,7 @@ function makeBoardConcreteMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.Can
     ctx.fillStyle = rand() > 0.5 ? 'rgba(60,58,54,0.08)' : 'rgba(244,242,236,0.09)';
     ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 2, 2);
   }
-  return { map: canvasTexture(cCol, true), bumpMap: canvasTexture(cBump, false) };
+  return { map: createCanvasTexture(cCol, true, true), bumpMap: createCanvasTexture(cBump, false, true) };
 }
 
 function makeGalvMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
@@ -164,7 +141,7 @@ function makeGalvMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTextur
     ctx.fillStyle = v;
     ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 2, 2);
   }
-  return { map: canvasTexture(cCol, true), bumpMap: canvasTexture(cBump, false) };
+  return { map: createCanvasTexture(cCol, true, true), bumpMap: createCanvasTexture(cBump, false, true) };
 }
 
 function makeDeckMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
@@ -191,7 +168,7 @@ function makeDeckMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTextur
     bCtx.fillStyle = '#383838';
     bCtx.fillRect(i * rw, 0, 3, h);
   }
-  return { map: canvasTexture(cCol, true), bumpMap: canvasTexture(cBump, false) };
+  return { map: createCanvasTexture(cCol, true, true), bumpMap: createCanvasTexture(cBump, false, true) };
 }
 
 function makeFloorMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
@@ -219,7 +196,7 @@ function makeFloorMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTextu
       bCtx.fillRect(cx * cs + 4, cy * cs + 4, cs - 8, cs - 8);
     }
   }
-  return { map: canvasTexture(cCol, true), bumpMap: canvasTexture(cBump, false) };
+  return { map: createCanvasTexture(cCol, true, true), bumpMap: createCanvasTexture(cBump, false, true) };
 }
 
 function makeSolarMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
@@ -250,7 +227,7 @@ function makeSolarMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTextu
   ctx.fillRect(0, h - 4, w, 4);
   ctx.fillRect(0, 0, 4, h);
   ctx.fillRect(w - 4, 0, 4, h);
-  return { map: canvasTexture(cCol, true), bumpMap: canvasTexture(cBump, false) };
+  return { map: createCanvasTexture(cCol, true, true), bumpMap: createCanvasTexture(cBump, false, true) };
 }
 
 function makeHazardTexture(): THREE.CanvasTexture {
@@ -268,7 +245,7 @@ function makeHazardTexture(): THREE.CanvasTexture {
     ctx.closePath();
     ctx.fill();
   }
-  return canvasTexture(canvas, true);
+  return createCanvasTexture(canvas, true, true);
 }
 
 function makeWoodMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
@@ -291,7 +268,7 @@ function makeWoodMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTextur
   }
   ctx.fillStyle = 'rgba(28,16,8,0.5)';
   for (let y = 0; y < h; y += 32) ctx.fillRect(0, y, w, 2);
-  return { map: canvasTexture(cCol, true), bumpMap: canvasTexture(cBump, false) };
+  return { map: createCanvasTexture(cCol, true, true), bumpMap: createCanvasTexture(cBump, false, true) };
 }
 
 interface SignStyle {
@@ -354,7 +331,7 @@ function makeSignMaterial(text: string, style: SignStyle): THREE.MeshStandardMat
     ctx.fillText(style.sub, textX, Math.round(h * 0.78), textW);
   }
 
-  const tex = canvasTexture(canvas, true, false);
+  const tex = createCanvasTexture(canvas, true, false);
   return new THREE.MeshStandardMaterial({
     map: tex,
     roughness: 0.55,
@@ -388,7 +365,7 @@ function makeCabinBandMaterial(): THREE.MeshStandardMaterial {
   ctx.font = '700 66px Helvetica, Arial, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('TELEFÉRICO DE GAIA', 214, 78, 780);
-  const tex = canvasTexture(canvas, true, false);
+  const tex = createCanvasTexture(canvas, true, false);
   return new THREE.MeshStandardMaterial({
     map: tex,
     roughness: 0.5,
@@ -411,7 +388,7 @@ function makeCabinNumberMaterials(): THREE.MeshStandardMaterial[] {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(n), 48, 52);
-    const tex = canvasTexture(canvas, true, false);
+    const tex = createCanvasTexture(canvas, true, false);
     mats.push(
       new THREE.MeshStandardMaterial({
         map: tex,
@@ -437,7 +414,7 @@ function makeLogoMaterial(): THREE.MeshStandardMaterial {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('T', 128, 136);
-  const tex = canvasTexture(canvas, true, false);
+  const tex = createCanvasTexture(canvas, true, false);
   return new THREE.MeshStandardMaterial({
     map: tex,
     roughness: 0.5,
@@ -475,7 +452,7 @@ function makeInfoBoardMaterial(): THREE.MeshStandardMaterial {
   }
   ctx.fillStyle = '#f2c21a';
   ctx.fillRect(0, h - 18, w, 18);
-  const tex = canvasTexture(canvas, true, false);
+  const tex = createCanvasTexture(canvas, true, false);
   return new THREE.MeshStandardMaterial({
     map: tex,
     roughness: 0.35,

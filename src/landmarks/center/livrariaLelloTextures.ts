@@ -1,7 +1,7 @@
 /**
  * @file livrariaLelloTextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -14,11 +14,11 @@
  * displays, recessed dark rear windows, and Samuel van Krieken's Decus in Labore skylight.
  *
  * @since 23/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { makeCanvas } from '../../world/materials/canvasUtils.ts';
+import { createCanvasTexture, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 
@@ -50,31 +50,6 @@ export interface LivrariaLelloPalette {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function makeTexture(
-  canvas: HTMLCanvasElement,
-  isColor: boolean,
-  repeat = false
-): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
-  return tex;
-}
-
 function makeStuccoMaps(baseHex: string, seed: number, subtleJoints: boolean): {
   map: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
@@ -146,8 +121,8 @@ function makeStuccoMaps(baseHex: string, seed: number, subtleJoints: boolean): {
   }
 
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -168,7 +143,7 @@ function makeZincSeamTexture(): THREE.CanvasTexture {
     ctx.fillRect(0, y, size, 2);
   }
 
-  const tex = makeTexture(canvas, true, true);
+  const tex = createCanvasTexture(canvas, true, true);
   tex.repeat.set(3, 2);
   return tex;
 }
@@ -214,8 +189,8 @@ function makeTerracottaMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.Canvas
   }
 
   return {
-    map: makeTexture(cCol, true, true),
-    bumpMap: makeTexture(cBump, false, true),
+    map: createCanvasTexture(cCol, true, true),
+    bumpMap: createCanvasTexture(cBump, false, true),
   };
 }
 
@@ -282,7 +257,7 @@ function makeLelloFriezeTexture(): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeFloralFriezeTexture(): THREE.CanvasTexture {
@@ -354,7 +329,7 @@ function makeFloralFriezeTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeAllegoryPanelTexture(kind: 'art' | 'science'): THREE.CanvasTexture {
@@ -426,7 +401,7 @@ function makeAllegoryPanelTexture(kind: 'art' | 'science'): THREE.CanvasTexture 
   ctx.fill();
   ctx.restore();
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeChardronTransomTexture(): THREE.CanvasTexture {
@@ -470,7 +445,7 @@ function makeChardronTransomTexture(): THREE.CanvasTexture {
   ctx.font = '700 40px Georgia, serif';
   ctx.fillText('CHARDRON', w * 0.5, 148);
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeShopWindowTexture(side: 'left' | 'right'): THREE.CanvasTexture {
@@ -516,7 +491,7 @@ function makeShopWindowTexture(side: 'left' | 'right'): THREE.CanvasTexture {
   ctx.lineWidth = 10;
   ctx.strokeRect(5, 5, w - 10, h - 10);
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeLelloDoorTexture(): THREE.CanvasTexture {
@@ -551,7 +526,7 @@ function makeLelloDoorTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#261812';
   ctx.fillRect(w * 0.5 - 6, 0, 12, h);
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeTripleWindowUpperTexture(): THREE.CanvasTexture {
@@ -593,7 +568,7 @@ function makeTripleWindowUpperTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeTripleWindowLowerTexture(): THREE.CanvasTexture {
@@ -628,7 +603,7 @@ function makeTripleWindowLowerTexture(): THREE.CanvasTexture {
   ctx.lineTo(w * 0.5, h);
   ctx.stroke();
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 function makeDecusSkylightTexture(): THREE.CanvasTexture {
@@ -711,7 +686,7 @@ function makeDecusSkylightTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  return makeTexture(canvas, true, false);
+  return createCanvasTexture(canvas, true, false);
 }
 
 // ---------- PUBLIC API / EXPORTS
