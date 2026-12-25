@@ -1,7 +1,7 @@
 /**
  * @file waterStitcher.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -39,6 +39,7 @@ import {
   lonLatToXZ,
   type Point2D,
 } from '../../geo/projection.ts';
+import { WATER_UV_METERS } from '../douroChannel.ts';
 import { stitchCoordSegments } from './normalize.ts';
 import type { NormalizedOsmChunk, OsmWater } from './types.ts';
 
@@ -299,6 +300,7 @@ export class WaterStitcher {
     const positions: number[] = [];
     const normals: number[] = [];
     const uvs: number[] = [];
+    const uvScale = 1 / WATER_UV_METERS;
     let trianglesCount = 0;
     let skippedDegenerate = 0;
 
@@ -338,7 +340,7 @@ export class WaterStitcher {
 
         positions.push(a[0], 0, -a[1], b[0], 0, -b[1], c[0], 0, -c[1]);
         normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
-        uvs.push(a[0] * 0.01, -a[1] * 0.01, b[0] * 0.01, -b[1] * 0.01, c[0] * 0.01, -c[1] * 0.01);
+        uvs.push(a[0] * uvScale, -a[1] * uvScale, b[0] * uvScale, -b[1] * uvScale, c[0] * uvScale, -c[1] * uvScale);
         trianglesCount++;
       }
     }

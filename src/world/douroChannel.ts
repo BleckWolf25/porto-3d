@@ -1,7 +1,7 @@
 /**
  * @file douroChannel.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -39,6 +39,10 @@ export interface DouroSample {
 }
 
 // ---------- CONSTANTS
+
+// One full water-wave texture tile covers this many meters on every water surface.
+export const WATER_UV_METERS = 30;
+
 const CENTERLINE_WGS84 = [
   { lon: -8.5450, lat: 41.1450, halfWidth: 165, quayNorth: 0, quaySouth: 0 },
   { lon: -8.5640, lat: 41.1436, halfWidth: 160, quayNorth: 0, quaySouth: 0 },

@@ -1,7 +1,7 @@
 /**
  * @file materials.ts
  *
- * @version 2.0.1
+ * @version 2.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -35,7 +35,7 @@ import {
   createMonumentGraniteMaps,
   createSlateMansardTexture,
   createTerraceGridMaps,
-  createWaterNormalTexture,
+  createWaterMaps,
   createZincMansardMaps,
 } from './materials/landmarkTextures.ts';
 
@@ -119,7 +119,7 @@ export function createCityMaterials(): CityMaterials {
   const concreteMaps = createConcreteMaps();
   const clockMap = createClockDialTexture('#f5f0e4', '#8b6f38');
   const slateMap = createSlateMansardTexture();
-  const waterNormal = createWaterNormalTexture();
+  const waterMaps = createWaterMaps();
 
   return {
     osmFoundationGranite: new THREE.MeshStandardMaterial({
@@ -343,12 +343,13 @@ export function createCityMaterials(): CityMaterials {
       roughness: 0.82,
       side: THREE.DoubleSide,
     }),
-    // Deep Douro teal with controlled roughness to prevent harsh white glare
+    // Deep Douro teal: wave normals and patchy roughness carry the sky reflection
     riverWater: new THREE.MeshStandardMaterial({
       color: '#0e2d36',
-      normalMap: waterNormal,
-      normalScale: new THREE.Vector2(0.24, 0.24),
-      roughness: 0.56,
+      normalMap: waterMaps.normalMap,
+      normalScale: new THREE.Vector2(0.26, 0.26),
+      roughnessMap: waterMaps.roughnessMap,
+      roughness: 0.9,
       metalness: 0.02,
     }),
     treeTrunk: new THREE.MeshStandardMaterial({

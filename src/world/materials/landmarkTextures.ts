@@ -1,7 +1,7 @@
 /**
  * @file landmarkTextures.ts
  *
- * @version 1.0.1
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -10,7 +10,8 @@
  * @description
  * Builds neutral dressed monument granite, São Bento sandstone/zinc textures, Casa da Música
  * diagonal board-formed concrete and corrugated glass, limestone terrace grids, azulejo murals,
- * calçada portuguesa paving, clock dials, Estádio do Dragão turf, and water normal maps.
+ * calçada portuguesa paving, clock dials, Estádio do Dragão turf, and seamless multi-scale water
+ * wave normal and roughness maps.
  *
  * @since 09/12/2026
  * @updated 25/12/2026
@@ -520,30 +521,115 @@ export function createCorrugatedGlassMaps(): PBRMaps {
   };
 }
 
-export function createWaterNormalTexture(): THREE.CanvasTexture {
-  const size = 256;
-  const [canvas, ctx] = makeCanvas(size, size);
-  const img = ctx.createImageData(size, size);
+function periodicGradient(ix: number, iy: number, period: number, seed: number): [number, number] {
+  const x = ((ix % period) + period) % period;
+  const y = ((iy % period) + period) % period;
+  let h = (x * 374761393 + y * 668265263 + seed * 1442695041) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 1274126177) >>> 0;
+  const angle = ((h & 0xffff) / 0xffff) * Math.PI * 2;
+  return [Math.cos(angle), Math.sin(angle)];
+}
+
+function periodicNoise(u: number, v: number, period: number, seed: number): number {
+  const x = u * period;
+  const y = v * period;
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const fx1 = fx - 1;
+  const fy1 = fy - 1;
+  const fade = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
+  const uf = fade(fx);
+  const vf = fade(fy);
+
+  const g00 = periodicGradient(ix, iy, period, seed);
+  const g10 = periodicGradient(ix + 1, iy, period, seed);
+  const g01 = periodicGradient(ix, iy + 1, period, seed);
+  const g11 = periodicGradient(ix + 1, iy + 1, period, seed);
+  const n00 = g00[0] * fx + g00[1] * fy;
+  const n10 = g10[0] * fx1 + g10[1] * fy;
+  const n01 = g01[0] * fx + g01[1] * fy1;
+  const n11 = g11[0] * fx1 + g11[1] * fy1;
+  const nx0 = n00 + (n10 - n00) * uf;
+  const nx1 = n01 + (n11 - n01) * uf;
+  return nx0 + (nx1 - nx0) * vf;
+}
+
+export function createWaterMaps(): { normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
+  const size = 512;
+  const [nCanvas, nCtx] = makeCanvas(size, size);
+  const [rCanvas, rCtx] = makeCanvas(size, size);
+  const heights = new Float32Array(size * size);
+
+  // Periodic gradient noise octaves wrap on a torus, so the 30 m tile has no seam and
+  // no regular stripe pattern. Shorter waves fade out as the tile shrinks on screen.
+  const octaves: Array<[number, number, number]> = [
+    [4, 1.0, 11],
+    [8, 0.55, 23],
+    [16, 0.32, 37],
+    [32, 0.18, 53],
+    [64, 0.1, 71],
+    [128, 0.055, 97],
+  ];
+  let minH = Infinity;
+  let maxH = -Infinity;
 
   for (let y = 0; y < size; y++) {
+    const v = y / size;
     for (let x = 0; x < size; x++) {
-      const u = (x / size) * Math.PI * 2;
-      const v = (y / size) * Math.PI * 2;
-      const nx = Math.sin(u * 4 + v * 2) * 0.25 + Math.cos(u * 7 - v * 5) * 0.15;
-      const ny = Math.cos(v * 6 + u * 3) * 0.25 + Math.sin(v * 9 + u * 2) * 0.15;
-      const idx = (y * size + x) * 4;
-      img.data[idx] = Math.round((nx * 0.5 + 0.5) * 255);
-      img.data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
-      img.data[idx + 2] = 245;
-      img.data[idx + 3] = 255;
+      const u = x / size;
+      let h = 0;
+      for (let i = 0; i < octaves.length; i++) {
+        const [period, amp, seed] = octaves[i];
+        h += periodicNoise(u, v, period, seed) * amp;
+      }
+      heights[y * size + x] = h;
+      if (h < minH) minH = h;
+      if (h > maxH) maxH = h;
     }
   }
-  ctx.putImageData(img, 0, 0);
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(160, 90);
-  tex.anisotropy = getPreferredAnisotropy();
-  return tex;
+  const nImg = nCtx.createImageData(size, size);
+  const rImg = rCtx.createImageData(size, size);
+  const slope = 14;
+  const span = Math.max(1e-6, maxH - minH);
+
+  for (let y = 0; y < size; y++) {
+    const row = y * size;
+    const up = ((y - 1 + size) % size) * size;
+    const down = ((y + 1) % size) * size;
+    for (let x = 0; x < size; x++) {
+      const left = (x - 1 + size) % size;
+      const right = (x + 1) % size;
+      let nx = (heights[row + left] - heights[row + right]) * slope;
+      let ny = (heights[up + x] - heights[down + x]) * slope;
+      const inv = 1 / Math.hypot(nx, ny, 1);
+      nx *= inv;
+      ny *= inv;
+
+      const idx = (row + x) * 4;
+      nImg.data[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+      nImg.data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      nImg.data[idx + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+      nImg.data[idx + 3] = 255;
+
+      // Calm troughs are glossier, raised crests slightly rougher and lighter.
+      const t = (heights[row + x] - minH) / span;
+      const rough = Math.round((0.55 + t * 0.18) * 255);
+      rImg.data[idx] = rough;
+      rImg.data[idx + 1] = rough;
+      rImg.data[idx + 2] = rough;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+
+  nCtx.putImageData(nImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  return {
+    normalMap: finalizeTexture(nCanvas, false, 1, 1),
+    roughnessMap: finalizeTexture(rCanvas, false, 1, 1),
+  };
 }

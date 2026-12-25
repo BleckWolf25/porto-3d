@@ -1,16 +1,17 @@
 /**
  * @file river.ts
  *
- * @version 1.1.0
+ * @version 1.2.0
  * @author BleckWolf25
  * @license MIT
  *
  * @summary Douro River water surface, Atlantic coastal sea mesh, stone quays, and OSM water layer.
  *
  * @description
- * Builds the baseline Douro channel and Atlantic ocean surface alongside granite quays (Cais da
- * Ribeira, Cais de Gaia, Molhe de Felgueiras, and Ribeira boat pontoon), and provides an
- * attachment helper for the stitched OSM water multipolygon geometry at y = 0.0.
+ * Builds a tessellated Douro channel and Atlantic ocean surface with shared world-scale UVs that
+ * match the stitched OSM water polygons, alongside granite quays (Cais da Ribeira, Cais de Gaia,
+ * Molhe de Felgueiras, and Ribeira boat pontoon), and provides an attachment helper for the
+ * stitched OSM water multipolygon geometry at y = 0.0.
  *
  * @since 09/12/2026
  * @updated 25/12/2026
@@ -20,7 +21,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getWorldBoundsXZ, lonLatToXZ } from '../geo/projection.ts';
 import { disposeObject3D } from './dispose.ts';
-import { DOURO_CHANNEL_POINTS, getCoastlineXAtZ } from './douroChannel.ts';
+import { DOURO_CHANNEL_POINTS, WATER_UV_METERS, getCoastlineXAtZ } from './douroChannel.ts';
 import type { CityMaterials } from './materials.ts';
 
 // ---------- HELPER FUNCTIONS
@@ -97,57 +98,117 @@ function createQuayWall(
   return group;
 }
 
+const RIVER_BANK_PAD_M = 45;
+const RIVER_SUBDIVIDE_M = 75;
+const RIVER_CROSS_COLUMNS = 4;
+const OCEAN_Z_STEPS = 96;
+const OCEAN_COAST_OVERLAP_M = 140;
+
+interface RiverRow {
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+  halfWidth: number;
+}
+
 function buildChannelAndOceanGeometry(): THREE.BufferGeometry {
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
+  const uvScale = 1 / WATER_UV_METERS;
 
+  const pushVertex = (x: number, z: number): void => {
+    positions.push(x, 0, z);
+    normals.push(0, 1, 0);
+    uvs.push(x * uvScale, z * uvScale);
+  };
   const pushTri = (
-    ax: number, az: number, au: number, av: number,
-    bx: number, bz: number, bu: number, bv: number,
-    cx: number, cz: number, cu: number, cv: number
+    ax: number, az: number,
+    bx: number, bz: number,
+    cx: number, cz: number
   ): void => {
-    positions.push(ax, 0, az, bx, 0, bz, cx, 0, cz);
-    normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
-    uvs.push(au, av, bu, bv, cu, cv);
+    pushVertex(ax, az);
+    pushVertex(bx, bz);
+    pushVertex(cx, cz);
   };
 
-  for (let i = 0; i < DOURO_CHANNEL_POINTS.length - 1; i++) {
-    const a = DOURO_CHANNEL_POINTS[i];
-    const b = DOURO_CHANNEL_POINTS[i + 1];
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const len = Math.hypot(dx, dz);
-    if (len < 1) continue;
+  // River rows follow the centerline with a shared perpendicular at every waypoint, so
+  // adjacent segments meet without cracks and the bank outline bends smoothly.
+  const pts = DOURO_CHANNEL_POINTS;
+  const pointNormals: Array<[number, number]> = pts.map((p, i) => {
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = next.x - prev.x;
+    const dz = next.z - prev.z;
+    const len = Math.hypot(dx, dz) || 1;
+    return [-dz / len, dx / len];
+  });
 
-    const nx = -dz / len;
-    const nz = dx / len;
-    const pad = 45;
+  const rows: RiverRow[] = [];
+  const makeRow = (i: number, t: number): RiverRow => {
+    const a = pts[i];
+    const b = pts[Math.min(pts.length - 1, i + 1)];
+    const nA = pointNormals[i];
+    const nB = pointNormals[Math.min(pts.length - 1, i + 1)];
+    const nx = nA[0] + (nB[0] - nA[0]) * t;
+    const nz = nA[1] + (nB[1] - nA[1]) * t;
+    const nLen = Math.hypot(nx, nz) || 1;
+    return {
+      x: a.x + (b.x - a.x) * t,
+      z: a.z + (b.z - a.z) * t,
+      nx: nx / nLen,
+      nz: nz / nLen,
+      halfWidth: a.halfWidth + (b.halfWidth - a.halfWidth) * t + RIVER_BANK_PAD_M
+    };
+  };
 
-    const aL = [a.x + nx * (a.halfWidth + pad), a.z + nz * (a.halfWidth + pad)];
-    const aR = [a.x - nx * (a.halfWidth + pad), a.z - nz * (a.halfWidth + pad)];
-    const bL = [b.x + nx * (b.halfWidth + pad), b.z + nz * (b.halfWidth + pad)];
-    const bR = [b.x - nx * (b.halfWidth + pad), b.z - nz * (b.halfWidth + pad)];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const steps = Math.max(1, Math.ceil(len / RIVER_SUBDIVIDE_M));
+    for (let s = 0; s < steps; s++) {
+      rows.push(makeRow(i, s / steps));
+    }
+  }
+  rows.push(makeRow(pts.length - 1, 0));
 
-    pushTri(aL[0], aL[1], a.x * 0.01, a.z * 0.01, bL[0], bL[1], b.x * 0.01, b.z * 0.01, bR[0], bR[1], b.x * 0.01, b.z * 0.01);
-    pushTri(aL[0], aL[1], a.x * 0.01, a.z * 0.01, bR[0], bR[1], b.x * 0.01, b.z * 0.01, aR[0], aR[1], a.x * 0.01, a.z * 0.01);
+  for (let r = 0; r < rows.length - 1; r++) {
+    const a = rows[r];
+    const b = rows[r + 1];
+    for (let c = 0; c < RIVER_CROSS_COLUMNS; c++) {
+      // Walk from the +normal (left) bank to the -normal bank so faces point up.
+      const fa = 1 - (2 * c) / RIVER_CROSS_COLUMNS;
+      const fb = 1 - (2 * (c + 1)) / RIVER_CROSS_COLUMNS;
+      const aLx = a.x + a.nx * a.halfWidth * fa;
+      const aLz = a.z + a.nz * a.halfWidth * fa;
+      const aRx = a.x + a.nx * a.halfWidth * fb;
+      const aRz = a.z + a.nz * a.halfWidth * fb;
+      const bLx = b.x + b.nx * b.halfWidth * fa;
+      const bLz = b.z + b.nz * b.halfWidth * fa;
+      const bRx = b.x + b.nx * b.halfWidth * fb;
+      const bRz = b.z + b.nz * b.halfWidth * fb;
+      pushTri(aLx, aLz, bLx, bLz, bRx, bRz);
+      pushTri(aLx, aLz, bRx, bRz, aRx, aRz);
+    }
   }
 
+  // Atlantic ocean sheet reaches under the coastline so the surf line never shows a gap.
   const bounds = getWorldBoundsXZ();
   const minX = bounds.minX - 4500;
   const minZ = bounds.minZ - 2600;
   const maxZ = bounds.maxZ + 2600;
-  const zSteps = 40;
-  const dzStep = (maxZ - minZ) / zSteps;
+  const dzStep = (maxZ - minZ) / OCEAN_Z_STEPS;
 
-  for (let i = 0; i < zSteps; i++) {
+  for (let i = 0; i < OCEAN_Z_STEPS; i++) {
     const z0 = minZ + i * dzStep;
     const z1 = z0 + dzStep;
-    const eastX0 = getCoastlineXAtZ(z0) + 120;
-    const eastX1 = getCoastlineXAtZ(z1) + 120;
+    const eastX0 = getCoastlineXAtZ(z0) + OCEAN_COAST_OVERLAP_M;
+    const eastX1 = getCoastlineXAtZ(z1) + OCEAN_COAST_OVERLAP_M;
 
-    pushTri(minX, z0, 0, 0, minX, z1, 0, 1, eastX1, z1, 1, 1);
-    pushTri(minX, z0, 0, 0, eastX1, z1, 1, 1, eastX0, z0, 1, 0);
+    pushTri(minX, z0, minX, z1, eastX1, z1);
+    pushTri(minX, z0, eastX1, z1, eastX0, z0);
   }
 
   const geom = new THREE.BufferGeometry();
@@ -166,8 +227,9 @@ export function createDouroRiverGroup(materials: CityMaterials): THREE.Group {
 
   const waterMesh = new THREE.Mesh(buildChannelAndOceanGeometry(), materials.riverWater);
   waterMesh.name = 'douro-water-surface';
-  // Slight offset below stitched OSM water surface (y = 0) prevents coplanar z-fighting
-  waterMesh.position.y = -0.04;
+  // Slight offset below stitched OSM water surface (y = 0) prevents coplanar z-fighting;
+  // both surfaces share world-scale UVs, so overlap also shows the same wave pattern.
+  waterMesh.position.y = -0.08;
   waterMesh.receiveShadow = true;
   group.add(waterMesh);
 
