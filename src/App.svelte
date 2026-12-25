@@ -1,7 +1,7 @@
 <!--
   @file App.svelte
 
-  @version 1.2.0
+  @version 1.3.0
   @author BleckWolf25
   @license MIT
 
@@ -134,8 +134,7 @@
         canvas,
         antialias: true,
         alpha: true,
-        powerPreference: 'high-performance',
-        outputBufferType: THREE.HalfFloatType
+        powerPreference: 'high-performance'
       })}
     shadows={THREE.PCFShadowMap}
     toneMapping={THREE.ACESFilmicToneMapping}
@@ -163,6 +162,7 @@
       }}
     />
   </Canvas>
+  <div class="vignette" aria-hidden="true"></div>
 </div>
 
 <!-- ---------- HUD OVERLAY ---------- -->

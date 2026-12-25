@@ -1,7 +1,7 @@
 /**
  * @file river.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,10 +13,11 @@
  * attachment helper for the stitched OSM water multipolygon geometry at y = 0.0.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getWorldBoundsXZ, lonLatToXZ } from '../geo/projection.ts';
 import { disposeObject3D } from './dispose.ts';
 import { DOURO_CHANNEL_POINTS, getCoastlineXAtZ } from './douroChannel.ts';
@@ -33,6 +34,17 @@ function createQuayWall(
   archMaterial?: THREE.Material
 ): THREE.Group {
   const group = new THREE.Group();
+  const wallGeoms: THREE.BufferGeometry[] = [];
+  const archGeoms: THREE.BufferGeometry[] = [];
+  const segMatrix = new THREE.Matrix4();
+  const localMatrix = new THREE.Matrix4();
+  const worldMatrix = new THREE.Matrix4();
+  const pos = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
+  const unitScale = new THREE.Vector3(1, 1, 1);
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const archGeomBase = new THREE.BoxGeometry(4.2, height * 0.52, thickness + 0.2);
+
   for (let i = 0; i < pointsWGS84.length - 1; i++) {
     const a = lonLatToXZ(pointsWGS84[i][1], pointsWGS84[i][0]);
     const b = lonLatToXZ(pointsWGS84[i + 1][1], pointsWGS84[i + 1][0]);
@@ -41,27 +53,47 @@ function createQuayWall(
     const len = Math.hypot(dx, dz);
     if (len < 1) continue;
 
-    const segGroup = new THREE.Group();
-    segGroup.position.set((a.x + b.x) * 0.5, height * 0.5 - 1.5, (a.z + b.z) * 0.5);
-    segGroup.rotation.y = -Math.atan2(dz, dx);
+    pos.set((a.x + b.x) * 0.5, height * 0.5 - 1.5, (a.z + b.z) * 0.5);
+    quat.setFromAxisAngle(yAxis, -Math.atan2(dz, dx));
+    segMatrix.compose(pos, quat, unitScale);
 
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(len + 0.5, height, thickness), material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    segGroup.add(mesh);
+    const wallGeom = new THREE.BoxGeometry(len + 0.5, height, thickness);
+    wallGeom.applyMatrix4(segMatrix);
+    wallGeoms.push(wallGeom);
 
     if (withArches && archMaterial && len > 18) {
       const count = Math.floor(len / 9);
       for (let k = 0; k < count; k++) {
         const xOff = -len * 0.5 + (k + 0.5) * (len / count);
-        const recess = new THREE.Mesh(new THREE.BoxGeometry(4.2, height * 0.52, thickness + 0.2), archMaterial);
-        recess.position.set(xOff, -0.4, 0);
-        segGroup.add(recess);
+        localMatrix.makeTranslation(xOff, -0.4, 0);
+        worldMatrix.multiplyMatrices(segMatrix, localMatrix);
+        const recess = archGeomBase.clone();
+        recess.applyMatrix4(worldMatrix);
+        archGeoms.push(recess);
       }
     }
-
-    group.add(segGroup);
   }
+
+  const mergedWall = mergeGeometries(wallGeoms, false);
+  for (const g of wallGeoms) g.dispose();
+  if (mergedWall) {
+    const mesh = new THREE.Mesh(mergedWall, material);
+    mesh.name = 'quay-wall';
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+
+  if (archMaterial && archGeoms.length > 0) {
+    const mergedArches = mergeGeometries(archGeoms, false);
+    for (const g of archGeoms) g.dispose();
+    if (mergedArches) {
+      const mesh = new THREE.Mesh(mergedArches, archMaterial);
+      mesh.name = 'quay-arches';
+      group.add(mesh);
+    }
+  }
+  archGeomBase.dispose();
   return group;
 }
 

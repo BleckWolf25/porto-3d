@@ -1,7 +1,7 @@
 /**
  * @file helpers.ts
  *
- * @version 1.2.0
+ * @version 1.3.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,7 +11,7 @@
  * Provides terrain-anchored group placement, shadow-enabled box helpers, instanced cylinder
  * strut and box batchers, convex hull solid UV projection, architectural quad inset panels,
  * mullion grids, super-elliptical lofted stadium ring geometries, and per-material static
- * mesh merging.
+ * mesh and instanced-mesh merging.
  *
  * @since 09/12/2026
  * @updated 25/12/2026
@@ -106,6 +106,8 @@ export function mergeStaticMeshes(root: THREE.Group): void {
   root.updateMatrixWorld(true);
   const rootInverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const relative = new THREE.Matrix4();
+  const instanceMatrix = new THREE.Matrix4();
+  const worldInstance = new THREE.Matrix4();
   interface Bucket {
     material: THREE.Material;
     castShadow: boolean;
@@ -113,14 +115,40 @@ export function mergeStaticMeshes(root: THREE.Group): void {
     geoms: THREE.BufferGeometry[];
     meshes: THREE.Mesh[];
   }
+  interface InstancedBucket {
+    material: THREE.Material;
+    geometry: THREE.BufferGeometry;
+    castShadow: boolean;
+    receiveShadow: boolean;
+    meshes: THREE.InstancedMesh[];
+  }
   const buckets = new Map<string, Bucket>();
+  const instancedBuckets = new Map<string, InstancedBucket>();
 
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh || (mesh as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return;
+    if (!mesh.isMesh) return;
     if (Array.isArray(mesh.material)) return;
     const material = mesh.material as THREE.Material;
     if (material.transparent) return;
+    if ((mesh as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) {
+      const inst = mesh as unknown as THREE.InstancedMesh;
+      if (inst.instanceColor) return;
+      const key = `i|${material.uuid}|${inst.geometry.uuid}|${inst.castShadow ? 1 : 0}|${inst.receiveShadow ? 1 : 0}`;
+      let bucket = instancedBuckets.get(key);
+      if (!bucket) {
+        bucket = {
+          material,
+          geometry: inst.geometry,
+          castShadow: inst.castShadow,
+          receiveShadow: inst.receiveShadow,
+          meshes: []
+        };
+        instancedBuckets.set(key, bucket);
+      }
+      bucket.meshes.push(inst);
+      return;
+    }
     const attrs = Object.keys(mesh.geometry.attributes).sort().join(',');
     const indexed = mesh.geometry.index ? 'i' : 'n';
     const key = `${material.uuid}|${mesh.castShadow ? 1 : 0}|${mesh.receiveShadow ? 1 : 0}|${indexed}|${attrs}`;
@@ -158,6 +186,30 @@ export function mergeStaticMeshes(root: THREE.Group): void {
     for (const mesh of bucket.meshes) {
       mesh.removeFromParent();
     }
+    root.add(mergedMesh);
+  }
+
+  for (const bucket of instancedBuckets.values()) {
+    if (bucket.meshes.length < 2) continue;
+    let total = 0;
+    for (const mesh of bucket.meshes) total += mesh.count;
+    if (total === 0) continue;
+    const mergedMesh = new THREE.InstancedMesh(bucket.geometry, bucket.material, total);
+    mergedMesh.castShadow = bucket.castShadow;
+    mergedMesh.receiveShadow = bucket.receiveShadow;
+    mergedMesh.name = `${root.name}-instanced-${mergedIndex++}`;
+    let offset = 0;
+    for (const mesh of bucket.meshes) {
+      relative.multiplyMatrices(rootInverse, mesh.matrixWorld);
+      for (let i = 0; i < mesh.count; i++) {
+        instanceMatrix.fromArray(mesh.instanceMatrix.array as Float32Array, i * 16);
+        worldInstance.multiplyMatrices(relative, instanceMatrix);
+        mergedMesh.setMatrixAt(offset++, worldInstance);
+      }
+      mesh.removeFromParent();
+    }
+    mergedMesh.instanceMatrix.needsUpdate = true;
+    mergedMesh.computeBoundingSphere();
     root.add(mergedMesh);
   }
 }

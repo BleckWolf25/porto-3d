@@ -1,16 +1,17 @@
 /**
  * @file terrainMesh.ts
  *
- * @version 1.1.1
+ * @version 1.2.0
  * @author BleckWolf25
  * @license MIT
  *
  * @summary High-density 8 m terrain surface mesh, horizon skirt strips, and live water refresh.
  *
  * @description
- * Constructs the core 8-meter Porto terrain BufferGeometry, peripheral lower-resolution lattice
- * strips, edge drop skirt, procedural granite/soil micro-detail maps, elevation/slope vertex
- * colors, and in-place geometry refresh after OSM water polygon terrain clamping.
+ * Constructs a 4x3 grid of 8-meter terrain tiles with shared-vertex 16-meter distance LOD, peripheral
+ * lower-resolution lattice strips, edge drop skirt, procedural granite/soil micro-detail maps,
+ * elevation/slope vertex colors, and in-place geometry refresh after OSM water polygon terrain
+ * clamping.
  *
  * @since 09/12/2026
  * @updated 25/12/2026
@@ -27,6 +28,10 @@ export const OUTER_STEP = SURFACE_CELL * 4;
 const OUTER_PAD_LAND = 2200;
 const OUTER_PAD_WEST = 200;
 const SKIRT_DEPTH = 30;
+const TERRAIN_TILE_COLS = 4;
+const TERRAIN_TILE_ROWS = 3;
+const TERRAIN_LOD_DISTANCE = 700;
+const TERRAIN_LOD_HYSTERESIS = 0.12;
 
 // ---------- TYPES
 
@@ -38,6 +43,13 @@ export interface TerrainSurfaceView {
   surfaceX0: number;
   surfaceZ0: number;
   computeHeight: (x: number, z: number) => number;
+}
+
+interface TerrainTileData {
+  c0: number;
+  r0: number;
+  nx: number;
+  nz: number;
 }
 
 // ---------- HELPER FUNCTIONS
@@ -145,7 +157,12 @@ function buildLatticeStrip(
   return geom;
 }
 
-function paintVertexColors(geom: THREE.BufferGeometry, bounds: WorldBoundsXZ): void {
+function paintVertexColors(
+  geom: THREE.BufferGeometry,
+  bounds: WorldBoundsXZ,
+  offsetX = 0,
+  offsetZ = 0
+): void {
   const pos = geom.attributes.position;
   const normals = geom.attributes.normal;
   const existingColor = geom.getAttribute('color') as THREE.BufferAttribute | undefined;
@@ -161,9 +178,9 @@ function paintVertexColors(geom: THREE.BufferGeometry, bounds: WorldBoundsXZ): v
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
-    const vx = pos.getX(i);
+    const vx = pos.getX(i) + offsetX;
     const vy = pos.getY(i);
-    const vz = pos.getZ(i);
+    const vz = pos.getZ(i) + offsetZ;
     const ny = normals.getY(i);
 
     const outsideDist = Math.max(0, vx - bounds.maxX, bounds.minZ - vz, vz - bounds.maxZ);
@@ -299,6 +316,136 @@ export function buildTerrainInnerGeometry(view: TerrainSurfaceView): THREE.Buffe
   return geom;
 }
 
+function tileBoundaries(count: number, parts: number): number[] {
+  const last = count - 1;
+  const out = [0];
+  for (let i = 1; i < parts; i++) {
+    let b = Math.floor(Math.round((i / parts) * last) / 2) * 2;
+    if (b <= out[out.length - 1]) b = out[out.length - 1] + 2;
+    if (b >= last - 1) b = Math.max(0, last - 2);
+    out.push(b);
+  }
+  out.push(last);
+  return out;
+}
+
+function buildTileIndices(nx: number, nz: number, stride: number): THREE.BufferAttribute {
+  const cols: number[] = [];
+  const rows: number[] = [];
+  for (let i = 0; i < nx; i += stride) cols.push(i);
+  if (cols[cols.length - 1] !== nx - 1) cols.push(nx - 1);
+  for (let j = 0; j < nz; j += stride) rows.push(j);
+  if (rows[rows.length - 1] !== nz - 1) rows.push(nz - 1);
+
+  const indices = new Uint32Array((cols.length - 1) * (rows.length - 1) * 6);
+  let k = 0;
+  for (let r = 0; r < rows.length - 1; r++) {
+    const row0 = rows[r];
+    const row1 = rows[r + 1];
+    for (let c = 0; c < cols.length - 1; c++) {
+      const a = row0 * nx + cols[c];
+      const b = row0 * nx + cols[c + 1];
+      const cc = row1 * nx + cols[c];
+      const d = row1 * nx + cols[c + 1];
+      indices[k++] = a;
+      indices[k++] = cc;
+      indices[k++] = b;
+      indices[k++] = b;
+      indices[k++] = cc;
+      indices[k++] = d;
+    }
+  }
+  return new THREE.BufferAttribute(indices, 1);
+}
+
+function createTerrainTileLod(
+  view: TerrainSurfaceView,
+  material: THREE.Material,
+  c0: number,
+  r0: number,
+  c1: number,
+  r1: number,
+  tileIndex: number
+): THREE.LOD {
+  const { surfaceCols: cols, surfaceRows: rows, surface, surfaceX0, surfaceZ0 } = view;
+  const nx = c1 - c0 + 1;
+  const nz = r1 - r0 + 1;
+  const centerX = surfaceX0 + ((c0 + c1) * 0.5) * SURFACE_CELL;
+  const centerZ = surfaceZ0 + ((r0 + r1) * 0.5) * SURFACE_CELL;
+  const { uMinX, uMinZ, uW, uD } = uvFrame(view.bounds);
+  const count = nx * nz;
+  const positions = new Float32Array(count * 3);
+  const normals = new Float32Array(count * 3);
+  const uvs = new Float32Array(count * 2);
+
+  let k = 0;
+  for (let j = 0; j < nz; j++) {
+    const gr = r0 + j;
+    const wz = surfaceZ0 + gr * SURFACE_CELL;
+    for (let i = 0; i < nx; i++, k++) {
+      const gc = c0 + i;
+      const wx = surfaceX0 + gc * SURFACE_CELL;
+      positions[k * 3] = wx - centerX;
+      positions[k * 3 + 1] = surface[gr * cols + gc];
+      positions[k * 3 + 2] = wz - centerZ;
+      uvs[k * 2] = (wx - uMinX) / uW;
+      uvs[k * 2 + 1] = (wz - uMinZ) / uD;
+
+      const hL = surface[gr * cols + Math.max(0, gc - 1)];
+      const hR = surface[gr * cols + Math.min(cols - 1, gc + 1)];
+      const hD = surface[Math.max(0, gr - 1) * cols + gc];
+      const hU = surface[Math.min(rows - 1, gr + 1) * cols + gc];
+      let nxv = hL - hR;
+      const nyv = 2 * SURFACE_CELL;
+      let nzv = hD - hU;
+      const len = Math.hypot(nxv, nyv, nzv) || 1;
+      nxv /= len;
+      nzv /= len;
+      normals[k * 3] = nxv;
+      normals[k * 3 + 1] = nyv / len;
+      normals[k * 3 + 2] = nzv;
+    }
+  }
+
+  const hi = new THREE.BufferGeometry();
+  const posAttr = new THREE.BufferAttribute(positions, 3);
+  const normAttr = new THREE.BufferAttribute(normals, 3);
+  const uvAttr = new THREE.BufferAttribute(uvs, 2);
+  hi.setAttribute('position', posAttr);
+  hi.setAttribute('normal', normAttr);
+  hi.setAttribute('uv', uvAttr);
+  hi.setIndex(buildTileIndices(nx, nz, 1));
+  hi.computeBoundingSphere();
+  paintVertexColors(hi, view.bounds, centerX, centerZ);
+  const colorAttr = hi.getAttribute('color') as THREE.BufferAttribute;
+  const colorShared = new THREE.BufferAttribute(colorAttr.array as Float32Array, 3);
+  hi.setAttribute('color', colorShared);
+
+  const lo = new THREE.BufferGeometry();
+  lo.setAttribute('position', posAttr);
+  lo.setAttribute('normal', normAttr);
+  lo.setAttribute('uv', uvAttr);
+  lo.setAttribute('color', colorShared);
+  lo.setIndex(buildTileIndices(nx, nz, 2));
+  if (hi.boundingSphere) lo.boundingSphere = hi.boundingSphere.clone();
+
+  const hiMesh = new THREE.Mesh(hi, material);
+  hiMesh.name = `porto-terrain-tile-${tileIndex}`;
+  hiMesh.receiveShadow = true;
+  const loMesh = new THREE.Mesh(lo, material);
+  loMesh.name = `porto-terrain-tile-${tileIndex}-far`;
+  loMesh.receiveShadow = true;
+
+  const lod = new THREE.LOD();
+  lod.name = `porto-terrain-lod-${tileIndex}`;
+  lod.position.set(centerX, 0, centerZ);
+  lod.autoUpdate = true;
+  lod.addLevel(hiMesh, 0);
+  lod.addLevel(loMesh, TERRAIN_LOD_DISTANCE, TERRAIN_LOD_HYSTERESIS);
+  lod.userData.terrainTile = { c0, r0, nx, nz } satisfies TerrainTileData;
+  return lod;
+}
+
 export function createTerrainMeshGroup(view: TerrainSurfaceView): THREE.Group {
   const { map, bumpMap } = createTerrainDetailMaps();
   const mat = new THREE.MeshStandardMaterial({
@@ -313,12 +460,23 @@ export function createTerrainMeshGroup(view: TerrainSurfaceView): THREE.Group {
   const group = new THREE.Group();
   group.name = 'porto-terrain';
 
-  const inner = buildTerrainInnerGeometry(view);
-  paintVertexColors(inner, view.bounds);
-  const innerMesh = new THREE.Mesh(inner, mat);
-  innerMesh.name = 'porto-terrain-core';
-  innerMesh.receiveShadow = true;
-  group.add(innerMesh);
+  const colBounds = tileBoundaries(view.surfaceCols, TERRAIN_TILE_COLS);
+  const rowBounds = tileBoundaries(view.surfaceRows, TERRAIN_TILE_ROWS);
+  let tileIndex = 0;
+  for (let r = 0; r < TERRAIN_TILE_ROWS; r++) {
+    for (let c = 0; c < TERRAIN_TILE_COLS; c++) {
+      const lod = createTerrainTileLod(
+        view,
+        mat,
+        colBounds[c],
+        rowBounds[r],
+        colBounds[c + 1],
+        rowBounds[r + 1],
+        tileIndex++
+      );
+      group.add(lod);
+    }
+  }
 
   const skirtMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -346,6 +504,43 @@ export function refreshTerrainMeshGeometry(
   stripHeights?: Float32Array[]
 ): void {
   if (!group) return;
+
+  const lods: THREE.LOD[] = [];
+  group.traverse((obj) => {
+    if (obj.userData.terrainTile) lods.push(obj as THREE.LOD);
+  });
+  if (lods.length > 0) {
+    const { surface, surfaceCols: cols, surfaceRows: rows } = view;
+    for (const lod of lods) {
+      const tile = lod.userData.terrainTile as TerrainTileData;
+      const hiMesh = lod.levels[0]?.object as THREE.Mesh | undefined;
+      const geom = hiMesh?.geometry;
+      if (!geom) continue;
+      const pos = geom.getAttribute('position') as THREE.BufferAttribute;
+      const norm = geom.getAttribute('normal') as THREE.BufferAttribute;
+      let k = 0;
+      for (let j = 0; j < tile.nz; j++) {
+        const gr = tile.r0 + j;
+        for (let i = 0; i < tile.nx; i++, k++) {
+          const gc = tile.c0 + i;
+          pos.setY(k, surface[gr * cols + gc]);
+          const hL = surface[gr * cols + Math.max(0, gc - 1)];
+          const hR = surface[gr * cols + Math.min(cols - 1, gc + 1)];
+          const hD = surface[Math.max(0, gr - 1) * cols + gc];
+          const hU = surface[Math.min(rows - 1, gr + 1) * cols + gc];
+          const nxv = hL - hR;
+          const nyv = 2 * SURFACE_CELL;
+          const nzv = hD - hU;
+          const len = Math.hypot(nxv, nyv, nzv) || 1;
+          norm.setXYZ(k, nxv / len, nyv / len, nzv / len);
+        }
+      }
+      pos.needsUpdate = true;
+      norm.needsUpdate = true;
+      paintVertexColors(geom, view.bounds, lod.position.x, lod.position.z);
+    }
+  }
+
   const core = group.getObjectByName('porto-terrain-core') as THREE.Mesh | undefined;
   if (core?.geometry) {
     const pos = core.geometry.getAttribute('position') as THREE.BufferAttribute;

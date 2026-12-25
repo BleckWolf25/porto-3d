@@ -1,7 +1,7 @@
 <!--
   @file PortoScene.svelte
 
-  @version 2.4.0
+  @version 2.6.0
   @author BleckWolf25
   @license MIT
 
@@ -11,8 +11,9 @@
   Delegates Web Worker / HMR cache / fallback loading to cityLoader.ts, supports instant lighting
   mode switching between Full City and Landmarks-Only, precompiles shaders before reveal, throttles
   Sky environment updates while the sun sliders move, gates shadow-map updates to dirty changes,
-  throttles diagnostic updates while orbiting, picks landmarks on canvas clicks, scrolls the river
-  normal map on a low-rate task, and applies a subtle vignette post effect.
+  throttles diagnostic updates while orbiting, hides buried building foundations at aerial heights
+  while keeping them at street level, picks landmarks on canvas clicks, and scrolls the river normal
+  map on a low-rate task.
 
   @since 09/12/2026
   @updated 25/12/2026
@@ -22,7 +23,6 @@
   import { onMount, tick } from 'svelte';
   import * as THREE from 'three';
   import type { OrbitControls as OrbitControlsImpl } from 'three/addons/controls/OrbitControls.js';
-  import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
   import { T, useTask, useThrelte } from '@threlte/core';
   import { OrbitControls, Sky } from '@threlte/extras';
   import { lonLatToXZ, xzToLonLat } from '../geo/projection.ts';
@@ -70,34 +70,7 @@
   const DIAGNOSTICS_THROTTLE_MS = 200;
   const PICK_MAX_MOVE_PX = 6;
   const WATER_FRAME_MIN_SECONDS = 0.05;
-
-  const VIGNETTE_SHADER = {
-    name: 'SubtleVignette',
-    uniforms: {
-      tDiffuse: { value: null },
-      strength: { value: 0.3 }
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D tDiffuse;
-      uniform float strength;
-      varying vec2 vUv;
-
-      void main() {
-        vec4 color = texture2D(tDiffuse, vUv);
-        vec2 d = vUv - 0.5;
-        float falloff = 1.0 - dot(d, d) * strength;
-        gl_FragColor = vec4(color.rgb * falloff, color.a);
-      }
-    `
-  };
+  const FOUNDATION_LOD_ALTITUDE_M = 90;
 
   function activeShadowHalf(): number {
     return isolatedLandmarkId ? ISOLATED_SHADOW_HALF : SHADOW_HALF;
@@ -147,14 +120,15 @@
   let lastShadowZ = Number.NaN;
   let lastWireframe = false;
   let lastDiagnosticsUpdate = 0;
+  let diagnosticsRaf = 0;
   let skyMeshRef: THREE.Object3D | null = null;
   let skyElevationDeg = $state(29);
   let skyAzimuthDeg = $state(232);
   let skyUpdateTimer: ReturnType<typeof setTimeout> | null = null;
   let pointerDown: { id: number; x: number; y: number } | null = null;
   let waterNormalMap = $state.raw<THREE.Texture | null>(null);
-  let vignettePass: ShaderPass | null = null;
   let waterFrameAccumulator = 0;
+  let foundationMeshes: THREE.Mesh[] = [];
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
     (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
@@ -189,12 +163,41 @@
   async function precompileScene(): Promise<void> {
     await tick();
     if (!cameraRef) return;
+    for (const mesh of foundationMeshes) mesh.visible = true;
     try {
       await renderer.compileAsync(scene, cameraRef);
     } catch {
       // Compilation is best effort; rendering still succeeds without it.
     }
+    updateFoundationLod();
     invalidate();
+  }
+
+  function collectFoundationMeshes(): void {
+    foundationMeshes = [];
+    if (!buildingsGroup) return;
+    buildingsGroup.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh && mesh.name.startsWith('osm-foundations-')) {
+        foundationMeshes.push(mesh);
+      }
+    });
+    updateFoundationLod();
+  }
+
+  function updateFoundationLod(): boolean {
+    if (!terrain || !cameraRef || foundationMeshes.length === 0) return false;
+    const cam = cameraRef.position;
+    const altitude = cam.y - terrain.sampleElevation(cam.x, cam.z);
+    const show = altitude < FOUNDATION_LOD_ALTITUDE_M;
+    let changed = false;
+    for (const mesh of foundationMeshes) {
+      if (mesh.visible !== show) {
+        mesh.visible = show;
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   function pickLandmarkAt(event: PointerEvent): string | null {
@@ -242,6 +245,14 @@
     if (landmarkId) {
       onLandmarkPick?.(landmarkId);
     }
+  }
+
+  function scheduleDiagnostics(): void {
+    if (diagnosticsRaf) return;
+    diagnosticsRaf = requestAnimationFrame(() => {
+      diagnosticsRaf = 0;
+      emitDiagnostics();
+    });
   }
 
   function emitDiagnostics(): void {
@@ -312,6 +323,8 @@
       }
     }
 
+    const foundationVisibilityChanged = updateFoundationLod();
+
     if (sunLightRef) {
       const texel = (activeShadowHalf() * 2) / 2048;
       const nx = Math.round(controlsRef.target.x / texel) * texel;
@@ -334,9 +347,9 @@
     onTargetMove?.(gps.lat, gps.lon, elev);
 
     const now = performance.now();
-    if (now - lastDiagnosticsUpdate >= DIAGNOSTICS_THROTTLE_MS) {
+    if (foundationVisibilityChanged || now - lastDiagnosticsUpdate >= DIAGNOSTICS_THROTTLE_MS) {
       lastDiagnosticsUpdate = now;
-      emitDiagnostics();
+      scheduleDiagnostics();
     }
   }
 
@@ -417,9 +430,10 @@
 
   $effect(() => {
     void effectiveLayers;
+    updateFoundationLod();
     markShadowsDirty();
     invalidate();
-    emitDiagnostics();
+    scheduleDiagnostics();
   });
 
   $effect(() => {
@@ -462,6 +476,7 @@
       if (t >= 1) {
         activeTween = null;
         tweenTask.stop();
+        scheduleDiagnostics();
       }
     },
     { autoStart: false }
@@ -564,8 +579,6 @@
 
     const sharedMaterials = getSharedCityMaterials();
     waterNormalMap = sharedMaterials.riverWater.normalMap ?? null;
-    vignettePass = new ShaderPass(VIGNETTE_SHADER);
-    renderer.setEffects([vignettePass]);
 
     loaderHandle = startCityWorldLoader({
       materials: sharedMaterials,
@@ -602,10 +615,11 @@
           failedCount: stats.failedCount,
           totalTiles: stats.totalTiles,
         });
+        collectFoundationMeshes();
         markShadowsDirty();
-        emitDiagnostics();
         void precompileScene();
         invalidate();
+        scheduleDiagnostics();
       },
       onLandmarkHmrSwap: () => {
         applyLandmarkIsolation(isolatedLandmarkId);
@@ -613,20 +627,20 @@
           applyWireframeSetting(true, true);
         }
         markShadowsDirty();
-        emitDiagnostics();
         invalidate();
+        scheduleDiagnostics();
       },
     });
 
     return () => {
+      if (diagnosticsRaf) cancelAnimationFrame(diagnosticsRaf);
+      diagnosticsRaf = 0;
       tweenTask.stop();
       waterTask.stop();
       canvas.removeEventListener('pointerdown', handleCanvasPointerDown);
       canvas.removeEventListener('pointerup', handleCanvasPointerUp);
-      renderer.setEffects([]);
-      vignettePass?.dispose();
-      vignettePass = null;
       waterNormalMap = null;
+      foundationMeshes = [];
       loaderHandle?.destroy();
       loaderHandle = null;
     };

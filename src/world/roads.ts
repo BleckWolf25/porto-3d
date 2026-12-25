@@ -1,17 +1,17 @@
 /**
  * @file roads.ts
  *
- * @version 2.0.1
+ * @version 2.1.0
  * @author BleckWolf25
  * @license MIT
  *
  * @summary Terrain-conformed road/rail ribbons and road-subtracted park/beach/plaza generation.
  *
  * @description
- * Generates 3.5 m subdivided road ribbons, builds a spatial road corridor index across all tiles,
- * bisects park polygons into terrain-conforming triangles, routes road/park meshes into a 4x3
- * spatial sector grid for Three.js frustum culling, and exports pure transferable buffer builders
- * for Web Worker offloading.
+ * Generates 6 m terrain-conformed road ribbons, builds a spatial road corridor index across all
+ * tiles, bisects park polygons into terrain-conforming triangles, routes road/park meshes and
+ * instanced trees into a 4x3 spatial sector grid for Three.js frustum culling, and exports pure
+ * transferable buffer builders for Web Worker offloading.
  *
  * @since 09/12/2026
  * @updated 23/12/2026
@@ -53,10 +53,11 @@ const SECTOR_COLS = 4;
 const SECTOR_ROWS = 3;
 const ROAD_GRID_CELL_M = 40;
 const PARK_MAX_EDGE_M = 8.5;
-const PARK_NEAR_ROAD_MAX_EDGE_M = 2.2;
+const PARK_NEAR_ROAD_MAX_EDGE_M = 4.4;
 const PARK_SURFACE_LIFT_M = 0.06;
 const PLAZA_SURFACE_LIFT_M = 0.20;
 const MAX_GLOBAL_TREES = 6500;
+const ROAD_SUBDIVIDE_M = 6.0;
 
 interface RoadSpec {
   width: number;
@@ -204,7 +205,7 @@ function getSectorKey(x: number, z: number): string {
 function subdividePolylineXZ(
   coordsLonLat: Array<[number, number]>,
   terrain: TerrainSystem,
-  maxSegLen = 3.5
+  maxSegLen = ROAD_SUBDIVIDE_M
 ): Point3D[] {
   const out: Point3D[] = [];
   for (let i = 0; i < coordsLonLat.length; i++) {
@@ -618,42 +619,55 @@ export function assembleRoadsAndParksFromBuffers(
 
   const treeCount = Math.floor(result.treeData.length / 5);
   if (treeCount > 0) {
-    const trunkGeom = new THREE.CylinderGeometry(0.16, 0.26, 2.8, 6);
+    const trunkGeom = new THREE.CylinderGeometry(0.16, 0.26, 2.8, 5, 1, true);
     trunkGeom.translate(0, 1.4, 0);
-    const crownGeom = new THREE.IcosahedronGeometry(2.3, 1);
+    const crownGeom = new THREE.IcosahedronGeometry(2.3, 0);
     crownGeom.translate(0, 4.1, 0);
-
-    const trunks = new THREE.InstancedMesh(trunkGeom, materials.treeTrunk, treeCount);
-    const crowns = new THREE.InstancedMesh(crownGeom, materials.treeCrown, treeCount);
-    trunks.name = 'osm-tree-trunks';
-    crowns.name = 'osm-tree-crowns';
-    trunks.castShadow = true;
-    crowns.castShadow = true;
-    crowns.receiveShadow = true;
 
     const palette = [new THREE.Color('#3b5f2e'), new THREE.Color('#476e36'), new THREE.Color('#2f4f27')];
     const dummy = new THREE.Object3D();
-
+    const sectorTrees = new Map<string, number[]>();
     for (let i = 0; i < treeCount; i++) {
       const base = i * 5;
-      const tx = result.treeData[base];
-      const ty = result.treeData[base + 1];
-      const tz = result.treeData[base + 2];
-      const scale = result.treeData[base + 3];
-      const tint = Math.round(result.treeData[base + 4]) % palette.length;
-
-      dummy.position.set(tx, ty, tz);
-      dummy.scale.set(scale, scale * 1.15, scale);
-      dummy.rotation.y = (i * 1.73) % (Math.PI * 2);
-      dummy.updateMatrix();
-      trunks.setMatrixAt(i, dummy.matrix);
-      crowns.setMatrixAt(i, dummy.matrix);
-      crowns.setColorAt(i, palette[tint]);
+      const key = getSectorKey(result.treeData[base], result.treeData[base + 2]);
+      let list = sectorTrees.get(key);
+      if (!list) {
+        list = [];
+        sectorTrees.set(key, list);
+      }
+      list.push(i);
     }
-    trunks.instanceMatrix.needsUpdate = true;
-    crowns.instanceMatrix.needsUpdate = true;
-    if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
-    parksGroup.add(trunks, crowns);
+
+    for (const [key, indices] of sectorTrees) {
+      const count = indices.length;
+      const trunks = new THREE.InstancedMesh(trunkGeom, materials.treeTrunk, count);
+      const crowns = new THREE.InstancedMesh(crownGeom, materials.treeCrown, count);
+      trunks.name = `osm-tree-trunks-${key}`;
+      crowns.name = `osm-tree-crowns-${key}`;
+      trunks.castShadow = false;
+      crowns.castShadow = true;
+      crowns.receiveShadow = true;
+      for (let j = 0; j < count; j++) {
+        const i = indices[j];
+        const base = i * 5;
+        const tx = result.treeData[base];
+        const ty = result.treeData[base + 1];
+        const tz = result.treeData[base + 2];
+        const scale = result.treeData[base + 3];
+        const tint = Math.round(result.treeData[base + 4]) % palette.length;
+        dummy.position.set(tx, ty, tz);
+        dummy.scale.set(scale, scale * 1.15, scale);
+        dummy.rotation.y = (i * 1.73) % (Math.PI * 2);
+        dummy.updateMatrix();
+        trunks.setMatrixAt(j, dummy.matrix);
+        crowns.setMatrixAt(j, dummy.matrix);
+        crowns.setColorAt(j, palette[tint]);
+      }
+      trunks.instanceMatrix.needsUpdate = true;
+      crowns.instanceMatrix.needsUpdate = true;
+      if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+      parksGroup.add(trunks, crowns);
+    }
   }
 
   return {
