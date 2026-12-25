@@ -1,7 +1,7 @@
 <!--
   @file PortoScene.svelte
 
-  @version 2.3.0
+  @version 2.4.0
   @author BleckWolf25
   @license MIT
 
@@ -11,7 +11,8 @@
   Delegates Web Worker / HMR cache / fallback loading to cityLoader.ts, supports instant lighting
   mode switching between Full City and Landmarks-Only, precompiles shaders before reveal, throttles
   Sky environment updates while the sun sliders move, gates shadow-map updates to dirty changes,
-  throttles diagnostic updates while orbiting, and picks landmarks on canvas clicks.
+  throttles diagnostic updates while orbiting, picks landmarks on canvas clicks, scrolls the river
+  normal map on a low-rate task, and applies a subtle vignette post effect.
 
   @since 09/12/2026
   @updated 25/12/2026
@@ -21,6 +22,7 @@
   import { onMount, tick } from 'svelte';
   import * as THREE from 'three';
   import type { OrbitControls as OrbitControlsImpl } from 'three/addons/controls/OrbitControls.js';
+  import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
   import { T, useTask, useThrelte } from '@threlte/core';
   import { OrbitControls, Sky } from '@threlte/extras';
   import { lonLatToXZ, xzToLonLat } from '../geo/projection.ts';
@@ -67,6 +69,35 @@
   const ISOLATED_SHADOW_HALF = 100;
   const DIAGNOSTICS_THROTTLE_MS = 200;
   const PICK_MAX_MOVE_PX = 6;
+  const WATER_FRAME_MIN_SECONDS = 0.05;
+
+  const VIGNETTE_SHADER = {
+    name: 'SubtleVignette',
+    uniforms: {
+      tDiffuse: { value: null },
+      strength: { value: 0.3 }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tDiffuse;
+      uniform float strength;
+      varying vec2 vUv;
+
+      void main() {
+        vec4 color = texture2D(tDiffuse, vUv);
+        vec2 d = vUv - 0.5;
+        float falloff = 1.0 - dot(d, d) * strength;
+        gl_FragColor = vec4(color.rgb * falloff, color.a);
+      }
+    `
+  };
 
   function activeShadowHalf(): number {
     return isolatedLandmarkId ? ISOLATED_SHADOW_HALF : SHADOW_HALF;
@@ -121,6 +152,12 @@
   let skyAzimuthDeg = $state(232);
   let skyUpdateTimer: ReturnType<typeof setTimeout> | null = null;
   let pointerDown: { id: number; x: number; y: number } | null = null;
+  let waterNormalMap = $state.raw<THREE.Texture | null>(null);
+  let vignettePass: ShaderPass | null = null;
+  let waterFrameAccumulator = 0;
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
 
@@ -385,6 +422,28 @@
     emitDiagnostics();
   });
 
+  $effect(() => {
+    if (effectiveLayers.water && !prefersReducedMotion && waterNormalMap) {
+      waterTask.start();
+    } else {
+      waterTask.stop();
+    }
+  });
+
+  const waterTask = useTask(
+    (delta) => {
+      if (!waterNormalMap) return;
+      waterFrameAccumulator += Math.min(0.1, delta);
+      if (waterFrameAccumulator < WATER_FRAME_MIN_SECONDS) return;
+      const step = waterFrameAccumulator;
+      waterFrameAccumulator = 0;
+      waterNormalMap.offset.x = (waterNormalMap.offset.x + step * 0.011) % 1;
+      waterNormalMap.offset.y = (waterNormalMap.offset.y + step * 0.006) % 1;
+      invalidate();
+    },
+    { autoStart: false, autoInvalidate: false }
+  );
+
   const tweenTask = useTask(
     (delta) => {
       if (!activeTween || !cameraRef || !controlsRef) {
@@ -503,8 +562,13 @@
       },
     };
 
+    const sharedMaterials = getSharedCityMaterials();
+    waterNormalMap = sharedMaterials.riverWater.normalMap ?? null;
+    vignettePass = new ShaderPass(VIGNETTE_SHADER);
+    renderer.setEffects([vignettePass]);
+
     loaderHandle = startCityWorldLoader({
-      materials: getSharedCityMaterials(),
+      materials: sharedMaterials,
       onDemStatus: (label) => onDemStatus?.(label),
       onOsmProgress: (info) => onOsmProgress?.(info),
       onTerrainReady: (objects) => {
@@ -556,8 +620,13 @@
 
     return () => {
       tweenTask.stop();
+      waterTask.stop();
       canvas.removeEventListener('pointerdown', handleCanvasPointerDown);
       canvas.removeEventListener('pointerup', handleCanvasPointerUp);
+      renderer.setEffects([]);
+      vignettePass?.dispose();
+      vignettePass = null;
+      waterNormalMap = null;
       loaderHandle?.destroy();
       loaderHandle = null;
     };

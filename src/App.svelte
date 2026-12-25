@@ -1,7 +1,7 @@
 <!--
   @file App.svelte
 
-  @version 1.1.0
+  @version 1.2.0
   @author BleckWolf25
   @license MIT
 
@@ -129,6 +129,14 @@
 
 <div class="viewport" aria-label="3D view of Porto, Vila Nova de Gaia, and Boavista">
   <Canvas
+    createRenderer={(canvas) =>
+      new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+        outputBufferType: THREE.HalfFloatType
+      })}
     shadows={THREE.PCFShadowMap}
     toneMapping={THREE.ACESFilmicToneMapping}
     dpr={[1, 2]}
