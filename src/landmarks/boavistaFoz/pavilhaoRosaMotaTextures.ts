@@ -28,7 +28,7 @@ import {
 
 // ---------- TYPES
 
-export interface RosaMotaPalette {
+export interface PavilhaoRosaMotaPalette {
   domeShell: THREE.MeshStandardMaterial;
   domeRib: THREE.MeshStandardMaterial;
   blisterShell: THREE.MeshStandardMaterial;
@@ -232,7 +232,7 @@ function makeArenaSignTexture(): THREE.CanvasTexture {
 
 // ---------- PUBLIC API / EXPORTS
 
-export function createRosaMotaPalette(): RosaMotaPalette {
+export function createPavilhaoRosaMotaPalette(): PavilhaoRosaMotaPalette {
   const dome = makeDomeCladdingMaps();
   const white = makeFineConcreteMaps('#dedad1', 101);
   const plaza = makePlazaStoneMaps();

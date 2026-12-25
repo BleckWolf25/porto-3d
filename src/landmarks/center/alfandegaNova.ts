@@ -1,7 +1,7 @@
 /**
  * @file alfandegaNova.ts
  *
- * @version 2.1.0
+ * @version 2.1.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -20,14 +20,14 @@
  * wrought-iron exterior gantry crane.
  *
  * @since 09/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { instancedBoxes, placeAtTerrain, StrutBatch, V } from '../helpers.ts';
-import { createPalette, type AlfandegaPalette } from './alfandegaTextures.ts';
+import { createAlfandegaPalette, type AlfandegaPalette } from './alfandegaTextures.ts';
 
 // ---------- TYPES
 
@@ -1079,7 +1079,7 @@ export function buildAlfandega(terrain: TerrainSystem, m: CityMaterials): THREE.
   );
   const plinthBotY = Math.min(-3.0, minLocalDeltaY - 1.4);
 
-  const pal = createPalette(m);
+  const pal = createAlfandegaPalette(m);
   const b = new AlfandegaBuilder(g, pal);
 
   buildCourtyardsAndPlinthApron(b, plinthBotY);

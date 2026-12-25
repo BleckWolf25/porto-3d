@@ -1,7 +1,7 @@
 /**
  * @file palacioDaBolsa.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -20,7 +20,7 @@
  * Dom Henrique in Praça do Infante Dom Henrique.
  *
  * @since 09/12/2026
- * @updated 10/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -28,6 +28,7 @@ import { lonLatToXZ } from '../../geo/projection.ts';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { instancedBoxes, placeAtTerrain, StrutBatch, V } from '../helpers.ts';
+import { createPalacioDaBolsaPalette, type PalacioDaBolsaPalette } from './palacioDaBolsaTextures.ts';
 
 // ---------- TYPES
 interface BoxItem {
@@ -37,24 +38,9 @@ interface BoxItem {
   s: [number, number, number];
 }
 
-interface BolsaPalette {
-  graniteBody: THREE.MeshStandardMaterial;
-  graniteTrim: THREE.MeshStandardMaterial;
-  graniteDark: THREE.MeshStandardMaterial;
-  plasterWall: THREE.MeshStandardMaterial;
-  roofClay: THREE.MeshStandardMaterial;
-  domeGlass: THREE.MeshPhysicalMaterial;
-  domeZinc: THREE.MeshStandardMaterial;
-  windowGlass: THREE.MeshStandardMaterial;
-  recessDark: THREE.MeshStandardMaterial;
-  bronze: THREE.Material;
-  ironWork: THREE.Material;
-  clockDial: THREE.Material;
-}
-
 class BolsaBuilder {
   public readonly root: THREE.Group;
-  public readonly pal: BolsaPalette;
+  public readonly pal: PalacioDaBolsaPalette;
   public readonly bodyBoxes: BoxItem[] = [];
   public readonly trimBoxes: BoxItem[] = [];
   public readonly darkBoxes: BoxItem[] = [];
@@ -71,7 +57,7 @@ class BolsaBuilder {
 
   private readonly dummy = new THREE.Object3D();
 
-  constructor(root: THREE.Group, pal: BolsaPalette) {
+  constructor(root: THREE.Group, pal: PalacioDaBolsaPalette) {
     this.root = root;
     this.pal = pal;
   }
@@ -236,66 +222,6 @@ const COURT_HZ = 10.5;
 const CORNICE_Y = 19.1;
 
 // ---------- HELPER FUNCTIONS
-
-function createPalette(m: CityMaterials): BolsaPalette {
-  const graniteBody = m.clerigosGranite.clone();
-  graniteBody.color.set('#c9c1b4');
-  graniteBody.roughness = 0.85;
-
-  const graniteTrim = m.warmLimestone.clone();
-  graniteTrim.color.set('#ded7c9');
-  graniteTrim.roughness = 0.78;
-
-  const graniteDark = m.darkGranite.clone();
-  graniteDark.color.set('#968e82');
-  graniteDark.roughness = 0.88;
-
-  const plasterWall = m.whitePlaster.clone();
-  plasterWall.color.set('#f1ece3');
-  plasterWall.roughness = 0.82;
-
-  const roofClay = m.terracotta.clone();
-  roofClay.color.set('#be5738');
-  roofClay.roughness = 0.8;
-
-  const domeGlass = m.stadiumTranslucent.clone();
-  domeGlass.color.set('#a7c1d1');
-  domeGlass.roughness = 0.2;
-  domeGlass.metalness = 0.16;
-  domeGlass.opacity = 0.72;
-  domeGlass.side = THREE.DoubleSide;
-
-  const domeZinc = m.saoBentoZinc.clone();
-  domeZinc.color.set('#9baaa5');
-  domeZinc.roughness = 0.48;
-  domeZinc.metalness = 0.3;
-
-  const windowGlass = m.wroughtIron.clone();
-  windowGlass.color.set('#1f2d38');
-  windowGlass.roughness = 0.24;
-  windowGlass.metalness = 0.36;
-
-  const recessDark = new THREE.MeshStandardMaterial({
-    color: '#171615',
-    roughness: 0.94,
-    metalness: 0.04,
-  });
-
-  return {
-    graniteBody,
-    graniteTrim,
-    graniteDark,
-    plasterWall,
-    roofClay,
-    domeGlass,
-    domeZinc,
-    windowGlass,
-    recessDark,
-    bronze: m.bronze,
-    ironWork: m.wroughtIron,
-    clockDial: m.clockDial,
-  };
-}
 
 function localTerrainDeltaY(
   group: THREE.Group,
@@ -987,7 +913,7 @@ export function buildPalacioDaBolsa(terrain: TerrainSystem, m: CityMaterials): T
   );
   const plinthBotY = Math.min(-3.2, minLocalCornerY - 1.6);
 
-  const pal = createPalette(m);
+  const pal = createPalacioDaBolsaPalette(m);
   const b = new BolsaBuilder(g, pal);
 
   buildMainPalaceWings(b, plinthBotY);

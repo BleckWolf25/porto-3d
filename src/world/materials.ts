@@ -1,7 +1,7 @@
 /**
  * @file materials.ts
  *
- * @version 1.1.0
+ * @version 2.0.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * establishing depth-offset priority between roads and parks, and preventing unlit black materials.
  *
  * @since 09/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -28,17 +28,12 @@ import {
 import { createSignMaterial } from './materials/canvasUtils.ts';
 import {
   createAzulejoMuralMaps,
-  createBoardConcreteDiagMaps,
   createCalcadaMaps,
   createClockDialTexture,
   createConcreteMaps,
-  createCorrugatedGlassMaps,
-  createFootballPitchTexture,
   createMonumentGraniteMaps,
-  createSaoBentoMaps,
   createSlateMansardTexture,
   createTerraceGridMaps,
-  createTowerPerforatedMaps,
   createWaterNormalTexture,
   createZincMansardMaps,
 } from './materials/landmarkTextures.ts';
@@ -55,39 +50,28 @@ export interface CityMaterials {
   granite: THREE.MeshStandardMaterial;
   darkGranite: THREE.MeshStandardMaterial;
   clerigosGranite: THREE.MeshStandardMaterial;
-  saoBentoSandstone: THREE.MeshStandardMaterial;
   saoBentoZinc: THREE.MeshStandardMaterial;
   warmLimestone: THREE.MeshStandardMaterial;
-  warmLimestoneDouble: THREE.MeshStandardMaterial;
   whitePlaster: THREE.MeshStandardMaterial;
   whiteConcrete: THREE.MeshStandardMaterial;
-  boardConcreteDiag: THREE.MeshStandardMaterial;
-  towerPerforatedConcrete: THREE.MeshStandardMaterial;
   terraceStoneGrid: THREE.MeshStandardMaterial;
   terracotta: THREE.MeshStandardMaterial;
-  lodgeRoofDark: THREE.MeshStandardMaterial;
   slateRoof: THREE.MeshStandardMaterial;
   wroughtIron: THREE.MeshStandardMaterial;
   bridgeSteelBlue: THREE.MeshStandardMaterial;
   bronze: THREE.MeshStandardMaterial;
-  goldLeaf: THREE.MeshStandardMaterial;
   glass: THREE.MeshPhysicalMaterial;
-  corrugatedGlass: THREE.MeshPhysicalMaterial;
   warmInteriorGlow: THREE.MeshStandardMaterial;
   stadiumTranslucent: THREE.MeshPhysicalMaterial;
   azulejo: THREE.MeshStandardMaterial;
   clockDial: THREE.MeshStandardMaterial;
-  turqClockDial: THREE.MeshStandardMaterial;
   calcada: THREE.MeshStandardMaterial;
   asphalt: THREE.MeshStandardMaterial;
   roadVertex: THREE.MeshStandardMaterial;
   parkTurf: THREE.MeshStandardMaterial;
-  parkTurfFlat: THREE.MeshStandardMaterial;
   palmTrunk: THREE.MeshStandardMaterial;
   palmLeaf: THREE.MeshStandardMaterial;
   riverWater: THREE.MeshStandardMaterial;
-  pitchGrass: THREE.MeshStandardMaterial;
-  portoBlue: THREE.MeshStandardMaterial;
   treeTrunk: THREE.MeshStandardMaterial;
   treeCrown: THREE.MeshStandardMaterial;
 }
@@ -127,18 +111,12 @@ export function createCityMaterials(): CityMaterials {
   const roofMaps = createTerracottaMaps();
   const graniteMaps = createMonumentGraniteMaps('#dcd7ce');
   const clerigosMaps = createMonumentGraniteMaps('#d5cec2');
-  const saoBentoMaps = createSaoBentoMaps();
   const zincMaps = createZincMansardMaps();
-  const diagConcMaps = createBoardConcreteDiagMaps();
-  const towerPerfMaps = createTowerPerforatedMaps();
   const terraceGridMaps = createTerraceGridMaps();
   const azulejoMuralMaps = createAzulejoMuralMaps();
   const calcadaMaps = createCalcadaMaps();
   const concreteMaps = createConcreteMaps();
-  const corrugatedMaps = createCorrugatedGlassMaps();
   const clockMap = createClockDialTexture('#f5f0e4', '#8b6f38');
-  const turqClockMap = createClockDialTexture('#73b8b0', '#c7a455');
-  const pitchMap = createFootballPitchTexture();
   const slateMap = createSlateMansardTexture();
   const waterNormal = createWaterNormalTexture();
 
@@ -220,14 +198,6 @@ export function createCityMaterials(): CityMaterials {
       roughness: 0.86,
       metalness: 0.04,
     }),
-    saoBentoSandstone: new THREE.MeshStandardMaterial({
-      color: '#d8c7a8',
-      map: saoBentoMaps.map,
-      bumpMap: saoBentoMaps.bumpMap,
-      bumpScale: 0.45,
-      roughness: 0.82,
-      metalness: 0.04,
-    }),
     saoBentoZinc: new THREE.MeshStandardMaterial({
       color: '#9ca8a6',
       map: zincMaps.map,
@@ -244,15 +214,6 @@ export function createCityMaterials(): CityMaterials {
       roughness: 0.74,
       metalness: 0.03,
     }),
-    warmLimestoneDouble: new THREE.MeshStandardMaterial({
-      color: '#eae2d6',
-      map: graniteMaps.map,
-      bumpMap: graniteMaps.bumpMap,
-      bumpScale: 0.26,
-      roughness: 0.74,
-      metalness: 0.03,
-      side: THREE.DoubleSide,
-    }),
     whitePlaster: new THREE.MeshStandardMaterial({
       color: '#f0ece3',
       roughness: 0.82,
@@ -265,22 +226,6 @@ export function createCityMaterials(): CityMaterials {
       bumpScale: 0.3,
       roughness: 0.74,
       metalness: 0.05,
-    }),
-    boardConcreteDiag: new THREE.MeshStandardMaterial({
-      color: '#ebe7df',
-      map: diagConcMaps.map,
-      bumpMap: diagConcMaps.bumpMap,
-      bumpScale: 0.42,
-      roughness: 0.72,
-      metalness: 0.05,
-    }),
-    towerPerforatedConcrete: new THREE.MeshStandardMaterial({
-      color: '#e3dfd7',
-      map: towerPerfMaps.map,
-      bumpMap: towerPerfMaps.bumpMap,
-      bumpScale: 0.45,
-      roughness: 0.75,
-      metalness: 0.04,
     }),
     terraceStoneGrid: new THREE.MeshStandardMaterial({
       color: '#d4cdc2',
@@ -297,14 +242,6 @@ export function createCityMaterials(): CityMaterials {
       bumpScale: 0.45,
       roughness: 0.82,
       metalness: 0.02,
-    }),
-    lodgeRoofDark: new THREE.MeshStandardMaterial({
-      color: '#7d5642',
-      map: roofMaps.map,
-      bumpMap: roofMaps.bumpMap,
-      bumpScale: 0.48,
-      roughness: 0.86,
-      metalness: 0.03,
     }),
     slateRoof: new THREE.MeshStandardMaterial({
       color: '#545f6b',
@@ -327,11 +264,6 @@ export function createCityMaterials(): CityMaterials {
       roughness: 0.4,
       metalness: 0.76,
     }),
-    goldLeaf: new THREE.MeshStandardMaterial({
-      color: '#cca347',
-      roughness: 0.28,
-      metalness: 0.85,
-    }),
     glass: new THREE.MeshPhysicalMaterial({
       color: '#5b8299',
       roughness: 0.08,
@@ -340,16 +272,6 @@ export function createCityMaterials(): CityMaterials {
       envMapIntensity: 1.35,
       transparent: true,
       opacity: 0.78,
-    }),
-    corrugatedGlass: new THREE.MeshPhysicalMaterial({
-      map: corrugatedMaps.map,
-      bumpMap: corrugatedMaps.bumpMap,
-      bumpScale: 0.75,
-      roughnessMap: corrugatedMaps.roughnessMap,
-      roughness: 0.14,
-      metalness: 0.22,
-      transparent: true,
-      opacity: 0.9,
     }),
     warmInteriorGlow: new THREE.MeshStandardMaterial({
       color: '#ffdca8',
@@ -377,11 +299,6 @@ export function createCityMaterials(): CityMaterials {
       map: clockMap,
       roughness: 0.42,
       metalness: 0.05,
-    }),
-    turqClockDial: new THREE.MeshStandardMaterial({
-      map: turqClockMap,
-      roughness: 0.4,
-      metalness: 0.08,
     }),
     calcada: new THREE.MeshStandardMaterial({
       map: calcadaMaps.map,
@@ -417,11 +334,6 @@ export function createCityMaterials(): CityMaterials {
       polygonOffsetFactor: 1,
       polygonOffsetUnits: 1,
     }),
-    parkTurfFlat: new THREE.MeshStandardMaterial({
-      color: '#486837',
-      roughness: 0.94,
-      metalness: 0.0,
-    }),
     palmTrunk: new THREE.MeshStandardMaterial({
       color: '#6b5a49',
       roughness: 0.95,
@@ -439,16 +351,6 @@ export function createCityMaterials(): CityMaterials {
       roughness: 0.56,
       metalness: 0.02,
       envMapIntensity: 0.22,
-    }),
-    pitchGrass: new THREE.MeshStandardMaterial({
-      map: pitchMap,
-      roughness: 0.88,
-      metalness: 0.0,
-    }),
-    portoBlue: new THREE.MeshStandardMaterial({
-      color: '#16376b',
-      roughness: 0.52,
-      metalness: 0.12,
     }),
     treeTrunk: new THREE.MeshStandardMaterial({
       color: '#4c3a2b',

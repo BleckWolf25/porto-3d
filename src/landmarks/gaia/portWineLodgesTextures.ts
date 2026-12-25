@@ -22,7 +22,7 @@ import * as THREE from 'three';
 import { createCanvasTexture, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
-export interface PortWinePalette {
+export interface PortWineLodgesPalette {
   granite: THREE.MeshStandardMaterial;
   graniteDark: THREE.MeshStandardMaterial;
   graniteTrim: THREE.MeshStandardMaterial;
@@ -401,7 +401,7 @@ function makeSignMaterial(text: string, style: SignStyle): THREE.MeshStandardMat
 
 // ---------- PUBLIC API / EXPORTS
 
-export function createPortWinePalette(): PortWinePalette {
+export function createPortWineLodgesPalette(): PortWineLodgesPalette {
   const granite = makeMasonryMaps('#98938a', '#5d5953', 5101, 10, 1.1);
   const graniteDark = makeMasonryMaps('#7b766e', '#4a4640', 5102, 11, 1.2);
   const trim = makeFineMaps('#b3ada1', 5103, 7000, 0.07);

@@ -1,7 +1,7 @@
 /**
  * @file igrejaDeSaoFrancisco.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -19,13 +19,14 @@
  * white-plastered 3-arch Ordem Terceira gallery with Nasoni Baroque bell tower.
  *
  * @since 09/12/2026
- * @updated 10/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { instancedBoxes, placeAtTerrain, StrutBatch, V } from '../helpers.ts';
+import { createIgrejaDeSaoFranciscoPalette, type IgrejaDeSaoFranciscoPalette } from './igrejaDeSaoFranciscoTextures.ts';
 
 // ---------- TYPES
 
@@ -36,22 +37,9 @@ interface BoxItem {
   s: [number, number, number];
 }
 
-interface ChurchPalette {
-  graniteBody: THREE.MeshStandardMaterial;
-  graniteTrim: THREE.MeshStandardMaterial;
-  graniteDark: THREE.MeshStandardMaterial;
-  plasterWall: THREE.MeshStandardMaterial;
-  roofClay: THREE.MeshStandardMaterial;
-  woodDoor: THREE.MeshStandardMaterial;
-  windowGlass: THREE.MeshStandardMaterial;
-  recessDark: THREE.MeshStandardMaterial;
-  ironWork: THREE.Material;
-  bronze: THREE.Material;
-}
-
 class ChurchBuilder {
   public readonly root: THREE.Group;
-  public readonly pal: ChurchPalette;
+  public readonly pal: IgrejaDeSaoFranciscoPalette;
   public readonly bodyBoxes: BoxItem[] = [];
   public readonly trimBoxes: BoxItem[] = [];
   public readonly darkBoxes: BoxItem[] = [];
@@ -68,7 +56,7 @@ class ChurchBuilder {
 
   private readonly dummy = new THREE.Object3D();
 
-  constructor(root: THREE.Group, pal: ChurchPalette) {
+  constructor(root: THREE.Group, pal: IgrejaDeSaoFranciscoPalette) {
     this.root = root;
     this.pal = pal;
   }
@@ -203,58 +191,6 @@ class ChurchBuilder {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function createPalette(m: CityMaterials): ChurchPalette {
-  const graniteBody = m.darkGranite.clone();
-  graniteBody.color.set('#968f84');
-  graniteBody.roughness = 0.88;
-
-  const graniteTrim = m.clerigosGranite.clone();
-  graniteTrim.color.set('#bab1a2');
-  graniteTrim.roughness = 0.84;
-
-  const graniteDark = m.darkGranite.clone();
-  graniteDark.color.set('#736c62');
-  graniteDark.roughness = 0.9;
-
-  const plasterWall = m.whitePlaster.clone();
-  plasterWall.color.set('#ede8de');
-  plasterWall.roughness = 0.84;
-
-  const roofClay = m.terracotta.clone();
-  roofClay.color.set('#b85538');
-  roofClay.roughness = 0.82;
-
-  const woodDoor = new THREE.MeshStandardMaterial({
-    color: '#342318',
-    roughness: 0.78,
-    metalness: 0.08,
-  });
-
-  const windowGlass = m.wroughtIron.clone();
-  windowGlass.color.set('#222e39');
-  windowGlass.roughness = 0.28;
-  windowGlass.metalness = 0.34;
-
-  const recessDark = new THREE.MeshStandardMaterial({
-    color: '#191716',
-    roughness: 0.94,
-    metalness: 0.04,
-  });
-
-  return {
-    graniteBody,
-    graniteTrim,
-    graniteDark,
-    plasterWall,
-    roofClay,
-    woodDoor,
-    windowGlass,
-    recessDark,
-    ironWork: m.wroughtIron,
-    bronze: m.bronze,
-  };
-}
 
 function localTerrainDeltaY(
   group: THREE.Group,
@@ -933,7 +869,7 @@ export function buildIgrejaDeSaoFrancisco(terrain: TerrainSystem, m: CityMateria
   );
   const plinthBotY = Math.min(-3.6, minLocalCornerY - 1.8);
 
-  const pal = createPalette(m);
+  const pal = createIgrejaDeSaoFranciscoPalette(m);
   const b = new ChurchBuilder(g, pal);
   const bellGeom = createBellGeometry();
 

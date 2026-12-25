@@ -1,7 +1,7 @@
 /**
  * @file hospitalSantoAntonio.ts
  *
- * @version 2.1.0
+ * @version 2.1.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -16,7 +16,7 @@
  * 3D diagonal hip ridge caps across the weathered terracotta roofs.
  *
  * @since 09/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -24,8 +24,8 @@ import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { instancedBoxes, placeAtTerrain, StrutBatch, V } from '../helpers.ts';
 import {
-  createHospitalPalette,
-  type HospitalPalette,
+  createHospitalSantoAntonioPalette,
+  type HospitalSantoAntonioPalette,
 } from './hospitalSantoAntonioTextures.ts';
 
 // ---------- CONSTANTS
@@ -64,7 +64,7 @@ type RoofTri = [[number, number, number], [number, number, number], [number, num
 
 class HospitalBuilder {
   public readonly root: THREE.Group;
-  public readonly pal: HospitalPalette;
+  public readonly pal: HospitalSantoAntonioPalette;
   public readonly smoothBoxes: BoxItem[] = [];
   public readonly rustBoxes: BoxItem[] = [];
   public readonly trimBoxes: BoxItem[] = [];
@@ -81,7 +81,7 @@ class HospitalBuilder {
 
   private readonly dummy = new THREE.Object3D();
 
-  constructor(root: THREE.Group, pal: HospitalPalette) {
+  constructor(root: THREE.Group, pal: HospitalSantoAntonioPalette) {
     this.root = root;
     this.pal = pal;
   }
@@ -1170,7 +1170,7 @@ export function buildHospitalSantoAntonio(
   );
   const plinthBotY = Math.min(-3.0, minLocalDeltaY - 1.4);
 
-  const pal = createHospitalPalette();
+  const pal = createHospitalSantoAntonioPalette();
   const b = new HospitalBuilder(g, pal);
 
   buildCourtyard(b, plinthBotY);

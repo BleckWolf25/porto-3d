@@ -1,7 +1,7 @@
 /**
  * @file rotundaDaBoavista.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -18,14 +18,14 @@
  * uplights, ~115 instanced mature trees) inside the preserved r = 71.5..86.0 m ring road.
  *
  * @since 09/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { instancedBoxes, placeAtTerrain, StrutBatch, V } from '../helpers.ts';
-import { createRotundaPalette, type RotundaPalette } from './rotundaDaBoavistaTextures.ts';
+import { createRotundaDaBoavistaPalette, type RotundaDaBoavistaPalette } from './rotundaDaBoavistaTextures.ts';
 
 // ---------- CONSTANTS
 
@@ -160,7 +160,7 @@ function buildFieldCannon(matBarrel: THREE.Material, matWheel: THREE.Material): 
   return cannon;
 }
 
-function buildLionAndEagleCrown(pal: RotundaPalette): THREE.Group {
+function buildLionAndEagleCrown(pal: RotundaDaBoavistaPalette): THREE.Group {
   const crown = new THREE.Group();
   crown.position.set(0, Y_MON_BASE + 40.7, 0);
 
@@ -261,7 +261,7 @@ function buildLionAndEagleCrown(pal: RotundaPalette): THREE.Group {
   return crown;
 }
 
-function buildMonument(g: THREE.Group, pal: RotundaPalette): void {
+function buildMonument(g: THREE.Group, pal: RotundaDaBoavistaPalette): void {
   const mon = new THREE.Group();
   mon.position.set(0, Y_MON_BASE, 0);
   const plinthBoxes: BoxItem[] = [];
@@ -436,7 +436,7 @@ function buildMonument(g: THREE.Group, pal: RotundaPalette): void {
   g.add(buildLionAndEagleCrown(pal));
 }
 
-function buildGardenAndTrees(g: THREE.Group, pal: RotundaPalette): void {
+function buildGardenAndTrees(g: THREE.Group, pal: RotundaDaBoavistaPalette): void {
   // Solid ground apron dropping slightly below y=0 so park sits cleanly on hillsides
   const apron = new THREE.Mesh(new THREE.CylinderGeometry(70.5, 70.5, 1.6, 56), pal.granitePlinth);
   apron.position.set(0, -0.5, 0);
@@ -576,7 +576,7 @@ export function buildRotundaBoavista(terrain: TerrainSystem, _m: CityMaterials):
   const g = placeAtTerrain(-8.62910, 41.15795, terrain, 0);
   g.name = 'rotunda-da-boavista';
 
-  const pal = createRotundaPalette();
+  const pal = createRotundaDaBoavistaPalette();
   buildGardenAndTrees(g, pal);
   buildMonument(g, pal);
 

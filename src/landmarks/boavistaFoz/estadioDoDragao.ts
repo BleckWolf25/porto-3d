@@ -1,7 +1,7 @@
 /**
  * @file estadioDoDragao.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,34 +11,37 @@
  * Builds Estádio do Dragão as a named group.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
+import { createEstadioDoDragaoPalette } from './estadioDoDragaoTextures.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { doubleSided, instancedBoxes, loftRing, placeAtTerrain, ringXZ, StrutBatch, V } from '../helpers.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
 export function buildEstadioDragaoDetailed(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
+  const pal = createEstadioDoDragaoPalette(m);
+
   const g = placeAtTerrain(-8.5839, 41.1618, terrain, 0.14);
   g.name = 'estadio-do-dragao';
 
-  const seatMat = doubleSided(m.portoBlue);
-  const concreteDS = doubleSided(m.whiteConcrete);
-  const glassDS = doubleSided(m.glass);
+  const seatMat = doubleSided(pal.portoBlue);
+  const concreteDS = doubleSided(pal.whiteConcrete);
+  const glassDS = doubleSided(pal.glass);
 
   const hf = (th: number): number => 0.64 + 0.36 * Math.pow(Math.abs(Math.cos(th)), 1.4);
   const flat = (): number => 1;
   const SEGS = 96;
 
-  const runoff = new THREE.Mesh(new THREE.BoxGeometry(82, 0.3, 120), m.parkTurfFlat);
+  const runoff = new THREE.Mesh(new THREE.BoxGeometry(82, 0.3, 120), pal.parkTurfFlat);
   runoff.position.set(0, 0.1, 0);
   runoff.receiveShadow = true;
   g.add(runoff);
 
-  const pitch = new THREE.Mesh(new THREE.BoxGeometry(68, 0.2, 105), m.pitchGrass);
+  const pitch = new THREE.Mesh(new THREE.BoxGeometry(68, 0.2, 105), pal.pitchGrass);
   pitch.position.set(0, 0.35, 0);
   pitch.receiveShadow = true;
   g.add(pitch);
@@ -52,7 +55,7 @@ export function buildEstadioDragaoDetailed(terrain: TerrainSystem, m: CityMateri
     goals.add(V(-3.66, 2.85, z), V(-3.66, 0.4, z + zs * 2), 0.03);
     goals.add(V(3.66, 2.85, z), V(3.66, 0.4, z + zs * 2), 0.03);
   }
-  g.add(goals.build(m.whitePlaster, 5));
+  g.add(goals.build(pal.whitePlaster, 5));
 
   g.add(
     loftRing(
@@ -150,7 +153,7 @@ export function buildEstadioDragaoDetailed(terrain: TerrainSystem, m: CityMateri
     const h = 34 * hf(th) + 2;
     piers.push({ p: V(x, 6.5 + h * 0.5 - 2, z), ry, s: [1.1, h, 3.2] });
   }
-  g.add(instancedBoxes(m.whiteConcrete, piers));
+  g.add(instancedBoxes(pal.whiteConcrete, piers));
 
   const towers: { p: THREE.Vector3; ry: number; s: [number, number, number] }[] = [];
   for (const sx of [-1, 1]) {
@@ -158,7 +161,7 @@ export function buildEstadioDragaoDetailed(terrain: TerrainSystem, m: CityMateri
       towers.push({ p: V(sx * 94, 18, sz * 112), ry: sx * sz * 0.5, s: [11, 36, 11] });
     }
   }
-  g.add(instancedBoxes(m.whiteConcrete, towers));
+  g.add(instancedBoxes(pal.whiteConcrete, towers));
 
   const ZMAX = 100;
   const archY = (t: number): number => 28 + 28 * (1 - t * t);
@@ -205,7 +208,7 @@ export function buildEstadioDragaoDetailed(terrain: TerrainSystem, m: CityMateri
     geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geom.setIndex(ix);
     geom.computeVertexNormals();
-    const roof = new THREE.Mesh(geom, m.stadiumTranslucent);
+    const roof = new THREE.Mesh(geom, pal.stadiumTranslucent);
     roof.castShadow = true;
     roof.receiveShadow = true;
     g.add(roof);
@@ -245,15 +248,15 @@ export function buildEstadioDragaoDetailed(terrain: TerrainSystem, m: CityMateri
       const head = V(xs * archX(t), archY(t) - 2, zs * ZMAX);
       const dir = head.clone().sub(foot);
       const len = dir.length();
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(6.5, len, 8), m.whiteConcrete);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(6.5, len, 8), pal.whiteConcrete);
       leg.position.copy(foot).addScaledVector(dir, 0.5);
       leg.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
       leg.castShadow = true;
       g.add(leg);
     }
   }
-  g.add(arches.build(m.whiteConcrete, 6));
-  g.add(hangers.build(m.whiteConcrete, 4));
+  g.add(arches.build(pal.whiteConcrete, 6));
+  g.add(hangers.build(pal.whiteConcrete, 4));
 
   const lights: { p: THREE.Vector3; s: [number, number, number] }[] = [];
   for (const xs of [-1, 1]) {
@@ -262,7 +265,7 @@ export function buildEstadioDragaoDetailed(terrain: TerrainSystem, m: CityMateri
       lights.push({ p: V(xs * (roofInnerX(t) - 0.4), roofInnerY(t) - 0.8, t * ZMAX), s: [0.6, 0.6, 3.2] });
     }
   }
-  g.add(instancedBoxes(m.warmInteriorGlow, lights, false));
+  g.add(instancedBoxes(pal.warmInteriorGlow, lights, false));
 
   return g;
 }

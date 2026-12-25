@@ -1,7 +1,7 @@
 /**
  * @file casteloDoQueijo.ts
  *
- * @version 3.0.1
+ * @version 3.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -21,14 +21,14 @@
  * olive/burgundy carpobrotus ice-plant parapet cushions.
  *
  * @since 09/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { placeAtTerrain, StrutBatch } from '../helpers.ts';
-import { createQueijoPalette, type QueijoPalette } from './casteloDoQueijoTextures.ts';
+import { createCasteloDoQueijoPalette, type CasteloDoQueijoPalette } from './casteloDoQueijoTextures.ts';
 
 // ---------- CONSTANTS
 
@@ -226,7 +226,7 @@ function createArchRingGeometry(innerR: number, outerR: number, depth: number): 
   return geom;
 }
 
-function createBartizanGroup(pal: QueijoPalette, rotYOut: number): THREE.Group {
+function createBartizanGroup(pal: CasteloDoQueijoPalette, rotYOut: number): THREE.Group {
   const g = new THREE.Group();
   g.rotation.y = rotYOut;
 
@@ -298,7 +298,7 @@ function createBartizanGroup(pal: QueijoPalette, rotYOut: number): THREE.Group {
   return g;
 }
 
-function createNavalCannonGroup(pal: QueijoPalette): THREE.Group {
+function createNavalCannonGroup(pal: CasteloDoQueijoPalette): THREE.Group {
   const g = new THREE.Group();
 
   for (const sx of [-0.42, 0.42]) {
@@ -356,7 +356,7 @@ function createNavalCannonGroup(pal: QueijoPalette): THREE.Group {
 
 function addEmbrasureCannon(
   g: THREE.Group,
-  pal: QueijoPalette,
+  pal: CasteloDoQueijoPalette,
   pStart: [number, number],
   pEnd: [number, number],
   frac: number,
@@ -384,7 +384,7 @@ function addEmbrasureCannon(
 
 function addIcePlantTuft(
   g: THREE.Group,
-  pal: QueijoPalette,
+  pal: CasteloDoQueijoPalette,
   x: number,
   z: number,
   len: number,
@@ -403,7 +403,7 @@ function addIcePlantTuft(
 
 // ---------- SECTION BUILDERS
 
-function buildBastionedWallsAndCannons(g: THREE.Group, pal: QueijoPalette): void {
+function buildBastionedWallsAndCannons(g: THREE.Group, pal: CasteloDoQueijoPalette): void {
   const botPts = offsetOutward(FORT_TOP_PTS, BATTER_OFFSET);
 
   const wallsMesh = new THREE.Mesh(
@@ -538,7 +538,7 @@ function buildBastionedWallsAndCannons(g: THREE.Group, pal: QueijoPalette): void
   }
 }
 
-function buildGatehouseDrawbridgeAndDitch(g: THREE.Group, pal: QueijoPalette): void {
+function buildGatehouseDrawbridgeAndDitch(g: THREE.Group, pal: CasteloDoQueijoPalette): void {
   const ditchShape = new THREE.Shape();
   ditchShape.moveTo(6.0, 10.5);
   ditchShape.lineTo(17.2, 27.6);
@@ -657,7 +657,7 @@ function buildGatehouseDrawbridgeAndDitch(g: THREE.Group, pal: QueijoPalette): v
   g.add(poles.build(pal.steelPole, 5));
 }
 
-function buildContinuousInnerCourtyardBlock(g: THREE.Group, pal: QueijoPalette): void {
+function buildContinuousInnerCourtyardBlock(g: THREE.Group, pal: CasteloDoQueijoPalette): void {
   // 1) NNE trapezoidal wedge wing (shape y = -z so rotateX(-PI/2) places it at z = -5.2 .. -14.2)
   const wedgeShape = new THREE.Shape();
   wedgeShape.moveTo(-4.7, 5.2);
@@ -773,7 +773,7 @@ export function buildCasteloQueijo(terrain: TerrainSystem, _m: CityMaterials): T
   const g = placeAtTerrain(-8.68990, 41.16840, terrain, -0.502);
   g.name = 'castelo-do-queijo';
 
-  const pal = createQueijoPalette();
+  const pal = createCasteloDoQueijoPalette();
   buildBastionedWallsAndCannons(g, pal);
   buildGatehouseDrawbridgeAndDitch(g, pal);
   buildContinuousInnerCourtyardBlock(g, pal);

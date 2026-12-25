@@ -1,7 +1,7 @@
 /**
  * @file estacaoSaoBento.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -18,13 +18,14 @@
  * twin-arched granite São Bento tunnel portal.
  *
  * @since 09/12/2026
- * @updated 10/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { instancedBoxes, placeAtTerrain, StrutBatch, V } from '../helpers.ts';
+import { createEstacaoSaoBentoPalette, type EstacaoSaoBentoPalette } from './estacaoSaoBentoTextures.ts';
 
 // ---------- TYPES
 interface BoxItem {
@@ -34,30 +35,9 @@ interface BoxItem {
   s: [number, number, number];
 }
 
-interface StationPalette {
-  graniteBody: THREE.MeshStandardMaterial;
-  graniteTrim: THREE.MeshStandardMaterial;
-  graniteDark: THREE.MeshStandardMaterial;
-  plasterWall: THREE.MeshStandardMaterial;
-  roofClay: THREE.MeshStandardMaterial;
-  mansardZinc: THREE.MeshStandardMaterial;
-  shedZinc: THREE.MeshStandardMaterial;
-  shedGlass: THREE.MeshPhysicalMaterial;
-  greenDoor: THREE.MeshStandardMaterial;
-  windowGlass: THREE.MeshStandardMaterial;
-  recessDark: THREE.MeshStandardMaterial;
-  ballast: THREE.MeshStandardMaterial;
-  sleeperWood: THREE.MeshStandardMaterial;
-  railSteel: THREE.MeshStandardMaterial;
-  bufferRed: THREE.MeshStandardMaterial;
-  ironWork: THREE.Material;
-  clockDial: THREE.Material;
-  paving: THREE.Material;
-}
-
 class StationBuilder {
   public readonly root: THREE.Group;
-  public readonly pal: StationPalette;
+  public readonly pal: EstacaoSaoBentoPalette;
   public readonly bodyBoxes: BoxItem[] = [];
   public readonly trimBoxes: BoxItem[] = [];
   public readonly darkBoxes: BoxItem[] = [];
@@ -79,7 +59,7 @@ class StationBuilder {
 
   private readonly dummy = new THREE.Object3D();
 
-  constructor(root: THREE.Group, pal: StationPalette) {
+  constructor(root: THREE.Group, pal: EstacaoSaoBentoPalette) {
     this.root = root;
     this.pal = pal;
   }
@@ -258,104 +238,6 @@ class StationBuilder {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function createPalette(m: CityMaterials): StationPalette {
-  const graniteBody = m.clerigosGranite.clone();
-  graniteBody.color.set('#c7beb0');
-  graniteBody.roughness = 0.85;
-
-  const graniteTrim = m.warmLimestone.clone();
-  graniteTrim.color.set('#dcd4c6');
-  graniteTrim.roughness = 0.78;
-
-  const graniteDark = m.darkGranite.clone();
-  graniteDark.color.set('#968e82');
-  graniteDark.roughness = 0.88;
-
-  const plasterWall = m.whitePlaster.clone();
-  plasterWall.color.set('#f1ece3');
-  plasterWall.roughness = 0.84;
-
-  const roofClay = m.terracotta.clone();
-  roofClay.color.set('#bf5636');
-  roofClay.roughness = 0.78;
-
-  const mansardZinc = m.saoBentoZinc.clone();
-  mansardZinc.color.set('#acb5ba');
-  mansardZinc.roughness = 0.48;
-  mansardZinc.metalness = 0.28;
-
-  const shedZinc = m.saoBentoZinc.clone();
-  shedZinc.color.set('#646b70');
-  shedZinc.roughness = 0.56;
-  shedZinc.metalness = 0.34;
-  shedZinc.side = THREE.DoubleSide;
-
-  const shedGlass = m.stadiumTranslucent.clone();
-  shedGlass.color.set('#a8bac6');
-  shedGlass.roughness = 0.24;
-  shedGlass.metalness = 0.14;
-  shedGlass.opacity = 0.66;
-  shedGlass.side = THREE.DoubleSide;
-
-  const greenDoor = new THREE.MeshStandardMaterial({
-    color: '#1d3a2d',
-    roughness: 0.52,
-    metalness: 0.15,
-  });
-
-  const windowGlass = m.wroughtIron.clone();
-  windowGlass.color.set('#1f2f3b');
-  windowGlass.roughness = 0.24;
-  windowGlass.metalness = 0.36;
-
-  const recessDark = new THREE.MeshStandardMaterial({
-    color: '#151414',
-    roughness: 0.94,
-    metalness: 0.04,
-    side: THREE.DoubleSide,
-  });
-
-  const ballast = m.asphalt.clone();
-  ballast.color.set('#55575b');
-  ballast.roughness = 0.96;
-
-  const sleeperWood = m.palmTrunk.clone();
-  sleeperWood.color.set('#5e4d3f');
-  sleeperWood.roughness = 0.92;
-
-  const railSteel = m.bridgeSteelBlue.clone();
-  railSteel.color.set('#b4bec8');
-  railSteel.metalness = 0.86;
-  railSteel.roughness = 0.28;
-
-  const bufferRed = new THREE.MeshStandardMaterial({
-    color: '#9c2f24',
-    roughness: 0.58,
-    metalness: 0.28,
-  });
-
-  return {
-    graniteBody,
-    graniteTrim,
-    graniteDark,
-    plasterWall,
-    roofClay,
-    mansardZinc,
-    shedZinc,
-    shedGlass,
-    greenDoor,
-    windowGlass,
-    recessDark,
-    ballast,
-    sleeperWood,
-    railSteel,
-    bufferRed,
-    ironWork: m.wroughtIron,
-    clockDial: m.clockDial,
-    paving: m.calcada,
-  };
-}
 
 function localTerrainDeltaY(
   group: THREE.Group,
@@ -1568,7 +1450,7 @@ export function buildSaoBento(terrain: TerrainSystem, m: CityMaterials): THREE.G
   );
   const plinthBotY = Math.min(-2.6, minLocalDeltaY - 1.4);
 
-  const pal = createPalette(m);
+  const pal = createEstacaoSaoBentoPalette(m);
   const b = new StationBuilder(g, pal);
 
   buildTerraceAndStaircases(b, plinthBotY);

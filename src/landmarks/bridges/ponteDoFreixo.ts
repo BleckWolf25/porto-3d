@@ -1,7 +1,7 @@
 /**
  * @file ponteDoFreixo.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,27 +11,30 @@
  * Builds Ponte do Freixo anchored to its WGS84 span.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
+import { createPonteDoFreixoPalette } from './ponteDoFreixoTextures.ts';
 import { StrutBatch } from '../helpers.ts';
 import { createSpanFrame, addMasonryBox, buildVariableBoxGirderGeometry, buildCamberedStripGeometry, buildSculptedPierShaftGeometry } from './bridgeHelpers.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
 export function buildPonteFreixo(m: CityMaterials): THREE.Group {
+  const pal = createPonteDoFreixoPalette(m);
+
   const group = createSpanFrame([-8.5812, 41.1434], [-8.5805, 41.1400]);
   group.name = 'ponte-freixo';
 
-  const concrete = m.whiteConcrete;
-  const concreteTrim = m.warmLimestone.clone();
+  const concrete = pal.whiteConcrete;
+  const concreteTrim = pal.warmLimestone.clone();
   concreteTrim.color.set('#cfcbc2');
-  const roadSurface = m.asphalt.clone();
+  const roadSurface = pal.asphalt.clone();
   roadSurface.color.set('#68645e');
-  const stripeMat = m.whitePlaster;
-  const poleSteel = m.bridgeSteelBlue.clone();
+  const stripeMat = pal.whitePlaster;
+  const poleSteel = pal.bridgeSteelBlue.clone();
   poleSteel.color.set('#b0b8c1');
 
   const struts = new StrutBatch();

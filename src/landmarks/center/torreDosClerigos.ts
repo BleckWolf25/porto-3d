@@ -1,7 +1,7 @@
 /**
  * @file torreDosClerigos.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -16,13 +16,14 @@
  * Baroque granite facade crowned by the Archiepiscopal Cross above the double-branched escadaria.
  *
  * @since 09/12/2026
- * @updated 10/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { instancedBoxes, placeAtTerrain, StrutBatch, V } from '../helpers.ts';
+import { createTorreDosClerigosPalette, type TorreDosClerigosPalette } from './torreDosClerigosTextures.ts';
 
 // ---------- TYPES
 interface BoxItem {
@@ -32,23 +33,9 @@ interface BoxItem {
   s: [number, number, number];
 }
 
-interface ClerigosPalette {
-  graniteBody: THREE.MeshStandardMaterial;
-  graniteTrim: THREE.MeshStandardMaterial;
-  graniteDark: THREE.MeshStandardMaterial;
-  plasterWall: THREE.MeshStandardMaterial;
-  roofClay: THREE.MeshStandardMaterial;
-  windowGlass: THREE.MeshStandardMaterial;
-  recessDark: THREE.MeshStandardMaterial;
-  ironWork: THREE.Material;
-  bellBronze: THREE.Material;
-  bellYoke: THREE.MeshStandardMaterial;
-  clockDial: THREE.Material;
-}
-
 class ComplexBuilder {
   public readonly root: THREE.Group;
-  public readonly pal: ClerigosPalette;
+  public readonly pal: TorreDosClerigosPalette;
   public readonly bodyBoxes: BoxItem[] = [];
   public readonly trimBoxes: BoxItem[] = [];
   public readonly darkBoxes: BoxItem[] = [];
@@ -61,7 +48,7 @@ class ComplexBuilder {
 
   private readonly dummy = new THREE.Object3D();
 
-  constructor(root: THREE.Group, pal: ClerigosPalette) {
+  constructor(root: THREE.Group, pal: TorreDosClerigosPalette) {
     this.root = root;
     this.pal = pal;
   }
@@ -178,59 +165,6 @@ class ComplexBuilder {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function createPalette(m: CityMaterials): ClerigosPalette {
-  const graniteBody = m.clerigosGranite.clone();
-  graniteBody.color.set('#cfc6b8');
-  graniteBody.roughness = 0.84;
-
-  const graniteTrim = m.warmLimestone.clone();
-  graniteTrim.color.set('#e3dcd0');
-  graniteTrim.roughness = 0.78;
-
-  const graniteDark = m.darkGranite.clone();
-  graniteDark.color.set('#9b9286');
-  graniteDark.roughness = 0.88;
-
-  const plasterWall = m.whitePlaster.clone();
-  plasterWall.color.set('#f1ece3');
-  plasterWall.roughness = 0.84;
-
-  const roofClay = m.terracotta.clone();
-  roofClay.color.set('#b45439');
-  roofClay.roughness = 0.8;
-
-  const windowGlass = m.wroughtIron.clone();
-  windowGlass.color.set('#26323d');
-  windowGlass.roughness = 0.28;
-  windowGlass.metalness = 0.35;
-
-  const recessDark = new THREE.MeshStandardMaterial({
-    color: '#211e1c',
-    roughness: 0.92,
-    metalness: 0.05,
-  });
-
-  const bellYoke = new THREE.MeshStandardMaterial({
-    color: '#2c6b78',
-    roughness: 0.55,
-    metalness: 0.35,
-  });
-
-  return {
-    graniteBody,
-    graniteTrim,
-    graniteDark,
-    plasterWall,
-    roofClay,
-    windowGlass,
-    recessDark,
-    ironWork: m.wroughtIron,
-    bellBronze: m.bronze,
-    bellYoke,
-    clockDial: m.clockDial,
-  };
-}
 
 function rescaleUVs(geom: THREE.BufferGeometry, scale = 0.14): void {
   const uv = geom.getAttribute('uv') as THREE.BufferAttribute | undefined;
@@ -1174,7 +1108,7 @@ export function buildClerigos(terrain: TerrainSystem, m: CityMaterials): THREE.G
   const g = placeAtTerrain(-8.61460, 41.14575, terrain, 0.14);
   g.name = 'torre-dos-clerigos';
 
-  const pal = createPalette(m);
+  const pal = createTorreDosClerigosPalette(m);
   const b = new ComplexBuilder(g, pal);
   const bellGeom = createBellGeometry();
 

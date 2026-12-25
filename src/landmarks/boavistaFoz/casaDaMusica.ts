@@ -1,7 +1,7 @@
 /**
  * @file casaDaMusica.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,36 +11,39 @@
  * Builds Casa da Música as a named group.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
+import { createCasaDaMusicaPalette } from './casaDaMusicaTextures.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { convexSolid, doubleSided, insetPanel, instancedBoxes, mullionGrid, placeAtTerrain, type Quad, StrutBatch, V } from '../helpers.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
 export function buildCasaDaMusicaDetailed(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
+  const pal = createCasaDaMusicaPalette(m);
+
   const g = placeAtTerrain(-8.6307, 41.1589, terrain, -0.35);
   g.name = 'casa-da-musica';
 
-  const glassDS = doubleSided(m.corrugatedGlass);
-  const plainGlassDS = doubleSided(m.glass);
+  const glassDS = doubleSided(pal.corrugatedGlass);
+  const plainGlassDS = doubleSided(pal.glass);
 
-  const plaza = new THREE.Mesh(new THREE.BoxGeometry(124, 18, 98), m.warmLimestone);
+  const plaza = new THREE.Mesh(new THREE.BoxGeometry(124, 18, 98), pal.warmLimestone);
   plaza.position.set(0, -8.7, 0);
   plaza.receiveShadow = true;
   g.add(plaza);
 
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(118, 0.25, 92), m.terraceStoneGrid);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(118, 0.25, 92), pal.terraceStoneGrid);
   deck.position.set(0, 0.42, 0);
   deck.receiveShadow = true;
   g.add(deck);
 
   g.add(
     instancedBoxes(
-      m.warmLimestone,
+      pal.warmLimestone,
       [0, 1, 2, 3].map((i) => ({
         p: V(-64 - i * 3.2, -0.5 - i * 0.9, 0),
         s: [3.2, 1.8 + i * 1.8, 98 - i * 4] as [number, number, number],
@@ -64,13 +67,13 @@ export function buildCasaDaMusicaDetailed(terrain: TerrainSystem, m: CityMateria
     V(24, 45, 12),
     V(-20, 46, 14),
   ];
-  g.add(convexSolid(hullPoints, m.boardConcreteDiag));
+  g.add(convexSolid(hullPoints, pal.boardConcreteDiag));
 
   for (const face of [W, E]) {
-    const warm = insetPanel(face, 0.07, 0.93, 0.08, 0.88, 0.12, 1, 1, m.warmInteriorGlow);
+    const warm = insetPanel(face, 0.07, 0.93, 0.08, 0.88, 0.12, 1, 1, pal.warmInteriorGlow);
     const glass = insetPanel(face, 0.07, 0.93, 0.08, 0.88, 0.32, 18, 5, glassDS);
     g.add(warm, glass);
-    g.add(mullionGrid(face, 0.07, 0.93, 0.08, 0.88, 0.42, 22, 4, 0.1, m.wroughtIron));
+    g.add(mullionGrid(face, 0.07, 0.93, 0.08, 0.88, 0.42, 22, 4, 0.1, pal.wroughtIron));
   }
 
   const lobby = new THREE.Mesh(new THREE.BoxGeometry(42, 6.4, 0.5), plainGlassDS);
@@ -84,14 +87,14 @@ export function buildCasaDaMusicaDetailed(terrain: TerrainSystem, m: CityMateria
   for (let j = 0; j < 4; j++) {
     lobbyGrid.add(V(-19, 1.2 + j * 1.8, 29.55), V(23, 1.2 + j * 1.8, 29.55), 0.09);
   }
-  g.add(lobbyGrid.build(m.wroughtIron, 4));
+  g.add(lobbyGrid.build(pal.wroughtIron, 4));
 
   // Glazed architectural entrance vestibule with warm interior core & limestone canopy
-  const vestCore = new THREE.Mesh(new THREE.BoxGeometry(8.2, 6.4, 4.4), m.warmInteriorGlow);
+  const vestCore = new THREE.Mesh(new THREE.BoxGeometry(8.2, 6.4, 4.4), pal.warmInteriorGlow);
   vestCore.position.set(-15, 10.0, 27.1);
   const vestGlass = new THREE.Mesh(new THREE.BoxGeometry(9.0, 7.1, 5.0), plainGlassDS);
   vestGlass.position.set(-15, 10.2, 27.2);
-  const vestCanopy = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.55, 5.6), m.whiteConcrete);
+  const vestCanopy = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.55, 5.6), pal.whiteConcrete);
   vestCanopy.position.set(-15, 14.0, 27.2);
   vestCanopy.castShadow = true;
   g.add(vestCore, vestGlass, vestCanopy);
@@ -104,8 +107,8 @@ export function buildCasaDaMusicaDetailed(terrain: TerrainSystem, m: CityMateria
     const top = (i + 1) * rise;
     stairSteps.push({ p: V(-15, top * 0.5, 44 - i * run - run * 0.5), s: [8, top, run] });
   }
-  g.add(instancedBoxes(m.whiteConcrete, stairSteps));
-  const landing = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 5), m.whiteConcrete);
+  g.add(instancedBoxes(pal.whiteConcrete, stairSteps));
+  const landing = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 5), pal.whiteConcrete);
   landing.position.set(-15, nSteps * rise - 0.25, 44 - nSteps * run - 2.5);
   landing.castShadow = true;
   g.add(landing);
@@ -116,14 +119,14 @@ export function buildCasaDaMusicaDetailed(terrain: TerrainSystem, m: CityMateria
     const glassRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, stairLen), plainGlassDS);
     glassRail.position.set(-15 + sx, (nSteps * rise) / 2 + 0.7, 44 - (nSteps * run) / 2);
     glassRail.rotation.x = slope;
-    const handRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, stairLen), m.wroughtIron);
+    const handRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, stairLen), pal.wroughtIron);
     handRail.position.set(-15 + sx, (nSteps * rise) / 2 + 1.3, 44 - (nSteps * run) / 2);
     handRail.rotation.x = slope;
     g.add(glassRail, handRail);
   }
 
   g.add(
-    instancedBoxes(m.whiteConcrete, [
+    instancedBoxes(pal.whiteConcrete, [
       { p: V(-8, 47.3, -2), s: [14, 2.6, 9] },
       { p: V(12, 47.0, 3), s: [8, 2.0, 7] },
       { p: V(-14, 47.4, 8), s: [5, 2.8, 4] },
@@ -136,7 +139,7 @@ export function buildCasaDaMusicaDetailed(terrain: TerrainSystem, m: CityMateria
   // Flush travertine plaza seat benches along the terrace perimeter
   g.add(
     instancedBoxes(
-      m.warmLimestone,
+      pal.warmLimestone,
       [
         { p: V(50, 0.65, -20), s: [16, 0.45, 0.75] },
         { p: V(50, 0.65, 20), s: [16, 0.45, 0.75] },

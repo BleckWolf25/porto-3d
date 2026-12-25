@@ -1,7 +1,7 @@
 /**
  * @file ponteDoInfante.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,29 +11,32 @@
  * Builds Ponte do Infante anchored to its WGS84 span.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
+import { createPonteDoInfantePalette } from './ponteDoInfanteTextures.ts';
 import { StrutBatch } from '../helpers.ts';
 import { createSpanFrame, addMasonryBox, buildCurvedArchRibGeometry, buildTaperedWallGeometry } from './bridgeHelpers.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
 export function buildPonteInfante(m: CityMaterials): THREE.Group {
+  const pal = createPonteDoInfantePalette(m);
+
   const group = createSpanFrame([-8.6019, 41.1422], [-8.6014, 41.1399]);
   group.name = 'ponte-infante';
 
-  const concrete = m.whiteConcrete;
-  const concreteTrim = m.warmLimestone.clone();
+  const concrete = pal.whiteConcrete;
+  const concreteTrim = pal.warmLimestone.clone();
   concreteTrim.color.set('#d4cfc6');
-  const roadSurface = m.asphalt.clone();
+  const roadSurface = pal.asphalt.clone();
   roadSurface.color.set('#64625e');
-  const sidewalkMat = m.warmLimestone.clone();
+  const sidewalkMat = pal.warmLimestone.clone();
   sidewalkMat.color.set('#c9c4bb');
-  const stripeMat = m.whitePlaster;
-  const poleSteel = m.bridgeSteelBlue.clone();
+  const stripeMat = pal.whitePlaster;
+  const poleSteel = pal.bridgeSteelBlue.clone();
   poleSteel.color.set('#b2bac2');
 
   const struts = new StrutBatch();

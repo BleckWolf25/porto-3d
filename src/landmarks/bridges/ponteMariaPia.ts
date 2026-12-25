@@ -1,7 +1,7 @@
 /**
  * @file ponteMariaPia.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,30 +11,33 @@
  * Builds Ponte Maria Pia anchored to its WGS84 span.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
+import { createPonteMariaPiaPalette } from './ponteMariaPiaTextures.ts';
 import { StrutBatch } from '../helpers.ts';
 import { createSpanFrame, addEiffelTaperedPier, addMasonryBox } from './bridgeHelpers.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
 export function buildPonteMariaPia(m: CityMaterials): THREE.Group {
+  const pal = createPonteMariaPiaPalette(m);
+
   const group = createSpanFrame([-8.5975, 41.1411], [-8.5969, 41.1384]);
   group.name = 'ponte-maria-pia';
 
-  const iron = m.bridgeSteelBlue;
-  const graniteStone = m.warmLimestone.clone();
+  const iron = pal.bridgeSteelBlue;
+  const graniteStone = pal.warmLimestone.clone();
   graniteStone.color.set('#c8c0b2');
-  const graniteTrim = m.warmLimestone.clone();
+  const graniteTrim = pal.warmLimestone.clone();
   graniteTrim.color.set('#a59c8e');
-  const trackGrate = m.bridgeSteelBlue.clone();
+  const trackGrate = pal.bridgeSteelBlue.clone();
   trackGrate.color.set('#586572');
-  const sleeperWood = m.palmTrunk.clone();
+  const sleeperWood = pal.palmTrunk.clone();
   sleeperWood.color.set('#6a5848');
-  const railSteel = m.bridgeSteelBlue.clone();
+  const railSteel = pal.bridgeSteelBlue.clone();
   railSteel.color.set('#b8c2cc');
   railSteel.metalness = 0.86;
   railSteel.roughness = 0.28;

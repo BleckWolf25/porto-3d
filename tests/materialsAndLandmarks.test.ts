@@ -1,20 +1,21 @@
 /**
  * @file materialsAndLandmarks.test.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
- * @summary Integration tests validating all city materials and all 28 hand-modeled landmarks.
+ * @summary Integration tests validating all city materials, landmark palettes and all 30 hand-modeled landmarks.
  *
  * @description
  * Stubs minimal 2D canvas APIs in Node.js to instantiate createCityMaterials() and build every
  * hand-made landmark group (bridges, Porto center, Boavista/Foz/Dragão, Gaia) plus the Douro
- * river group, verifying valid lit materials, darkened non-glare riverWater shading, non-black
- * cable car stations/vestibules, proper Rotunda da Boavista ring clearance, and zero NaN meshes.
+ * river group, verifying one material palette per catalogued landmark with private non-shared
+ * maps, valid lit materials, darkened non-glare riverWater shading, non-black cable car
+ * stations/vestibules, proper Rotunda da Boavista ring clearance, and zero NaN meshes.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import assert from 'node:assert/strict';
@@ -23,9 +24,10 @@ import * as THREE from 'three';
 import { buildBoavistaFozEastLandmarks } from '../src/landmarks/boavistaFozEast.ts';
 import { buildDouroBridges } from '../src/landmarks/bridges.ts';
 import { buildGaiaLandmarks } from '../src/landmarks/gaia.ts';
+import { LANDMARK_PALETTES } from '../src/landmarks/landmarkPalettes.ts';
 import { LANDMARK_CATALOG } from '../src/landmarks/landmarkRegistry.ts';
 import { buildPortoCenterLandmarks } from '../src/landmarks/portoCenter.ts';
-import { createCityMaterials } from '../src/world/materials.ts';
+import { createCityMaterials, getSharedCityMaterials } from '../src/world/materials.ts';
 import { createDouroRiverGroup } from '../src/world/river.ts';
 import { TerrainSystem } from '../src/world/terrain.ts';
 
@@ -55,15 +57,42 @@ function installHeadlessCanvasMock(): void {
         textBaseline: 'middle',
         fillRect: () => {},
         strokeRect: () => {},
+        clearRect: () => {},
+        transform: () => {},
+        setTransform: () => {},
+        resetTransform: () => {},
         fillText: () => {},
         beginPath: () => {},
         moveTo: () => {},
         lineTo: () => {},
         arc: () => {},
+        arcTo: () => {},
+        ellipse: () => {},
+        rect: () => {},
+        roundRect: () => {},
+        quadraticCurveTo: () => {},
+        bezierCurveTo: () => {},
         closePath: () => {},
         fill: () => {},
         stroke: () => {},
+        clip: () => {},
+        save: () => {},
+        restore: () => {},
+        translate: () => {},
+        rotate: () => {},
+        scale: () => {},
+        setLineDash: () => {},
+        strokeText: () => {},
+        measureText: () => ({ width: 0 }),
+        drawImage: () => {},
+        createPattern: () => ({}),
+        getImageData: (x: number, y: number, w: number, h: number) => ({
+          data: new Uint8ClampedArray(w * h * 4),
+          width: w,
+          height: h,
+        }),
         createLinearGradient: () => ({ addColorStop: () => {} }),
+        createRadialGradient: () => ({ addColorStop: () => {} }),
         createImageData: (w: number, h: number) => ({
           data: new Uint8ClampedArray(w * h * 4),
           width: w,
@@ -102,6 +131,36 @@ describe('materials and hand-made landmarks integrity', () => {
 
     const slateLum = (m.slateRoof.color.r + m.slateRoof.color.g + m.slateRoof.color.b) / 3;
     assert.ok(slateLum > 0.08, `expected non-black slateRoof tint, got ${slateLum}`);
+  });
+
+  it('exposes one palette per catalogued landmark and keeps non-shared maps private', () => {
+    const m = getSharedCityMaterials();
+    const catalogIds = LANDMARK_CATALOG.map((entry) => entry.id).sort();
+    assert.deepEqual(Object.keys(LANDMARK_PALETTES).sort(), catalogIds);
+
+    const textureOwners = new Map<THREE.Texture, string>();
+    for (const [id, createPalette] of Object.entries(LANDMARK_PALETTES)) {
+      const palette = createPalette(m) as Record<string, unknown>;
+      const materials = Object.values(palette).flat();
+      assert.ok(materials.length > 0, `palette for "${id}" is empty`);
+
+      for (const material of materials) {
+        assert.ok(material instanceof THREE.Material, `palette "${id}" exposes a non-material value`);
+        const record = material as unknown as Record<string, unknown>;
+        for (const key of ['map', 'bumpMap', 'roughnessMap', 'normalMap', 'emissiveMap', 'aoMap']) {
+          const texture = record[key];
+          if (!(texture instanceof THREE.Texture)) continue;
+          if (texture.userData.shared === true) continue;
+
+          const owner = textureOwners.get(texture);
+          assert.ok(
+            owner === undefined || owner === id,
+            `non-shared texture of "${id}" is also owned by "${owner}"`
+          );
+          textureOwners.set(texture, id);
+        }
+      }
+    }
   });
 
   it('builds all cataloged hand-made landmarks with valid meshes, lit materials, and zero NaN vertices', async () => {

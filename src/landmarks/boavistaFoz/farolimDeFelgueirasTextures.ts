@@ -29,7 +29,7 @@ import {
 
 // ---------- TYPES
 
-export interface FarolimPalette {
+export interface FarolimDeFelgueirasPalette {
   towerGranite: THREE.MeshStandardMaterial;
   towerTrim: THREE.MeshStandardMaterial;
   pierDrumWall: THREE.MeshStandardMaterial;
@@ -412,7 +412,7 @@ function makeRedDoorTexture(): THREE.CanvasTexture {
 
 // ---------- PUBLIC API / EXPORTS
 
-export function createFarolimPalette(): FarolimPalette {
+export function createFarolimDeFelgueirasPalette(): FarolimDeFelgueirasPalette {
   const tower = makeTowerGraniteMaps();
   const trim = makeFinePlasterMap('#9c9890', 211);
   const drum = makePierDrumMaps();

@@ -305,7 +305,7 @@ function makeCoatOfArmsTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-export function createPalette(m: CityMaterials): AlfandegaPalette {
+export function createAlfandegaPalette(m: CityMaterials): AlfandegaPalette {
   const gGround = makeGraniteMaps(true);
   const gUpper = makeGraniteMaps(false);
   const roof = makeTerracottaMaps();

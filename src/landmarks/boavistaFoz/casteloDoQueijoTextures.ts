@@ -30,7 +30,7 @@ import {
 
 // ---------- TYPES
 
-export interface QueijoPalette {
+export interface CasteloDoQueijoPalette {
   fortWall: THREE.MeshStandardMaterial;
   fortRubble: THREE.MeshStandardMaterial;
   graniteTrim: THREE.MeshStandardMaterial;
@@ -406,7 +406,7 @@ function makeBrassPlaqueTexture(): THREE.CanvasTexture {
 
 // ---------- PUBLIC API / EXPORTS
 
-export function createQueijoPalette(): QueijoPalette {
+export function createCasteloDoQueijoPalette(): CasteloDoQueijoPalette {
   const wall = makeCoastalGraniteMaps('#a49b8e', 101, false, 1.0);
   const rubble = makeCoastalGraniteMaps('#a8906e', 202, true, 0.85);
   const fine = makeFineStoneMaps('#9e9588', 303, true);

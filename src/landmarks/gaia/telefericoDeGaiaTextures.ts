@@ -21,7 +21,7 @@ import * as THREE from 'three';
 import { createCanvasTexture, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
-export interface TelefericoPalette {
+export interface TelefericoDeGaiaPalette {
   concrete: THREE.MeshStandardMaterial;
   concreteDark: THREE.MeshStandardMaterial;
   concreteSmooth: THREE.MeshStandardMaterial;
@@ -465,7 +465,7 @@ function makeInfoBoardMaterial(): THREE.MeshStandardMaterial {
 
 // ---------- PUBLIC API / EXPORTS
 
-export function createTelefericoPalette(): TelefericoPalette {
+export function createTelefericoDeGaiaPalette(): TelefericoDeGaiaPalette {
   const conc = makeBoardConcreteMaps();
   const galv = makeGalvMaps();
   const deck = makeDeckMaps();

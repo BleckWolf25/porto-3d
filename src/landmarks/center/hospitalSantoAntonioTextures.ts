@@ -28,7 +28,7 @@ import {
 
 // ---------- TYPES
 
-export interface HospitalPalette {
+export interface HospitalSantoAntonioPalette {
   graniteSmooth: THREE.MeshStandardMaterial;
   graniteRusticated: THREE.MeshStandardMaterial;
   graniteTrim: THREE.MeshStandardMaterial;
@@ -428,7 +428,7 @@ function makePanelDoorTexture(): THREE.CanvasTexture {
 
 // ---------- PUBLIC API / EXPORTS
 
-export function createHospitalPalette(): HospitalPalette {
+export function createHospitalSantoAntonioPalette(): HospitalSantoAntonioPalette {
   const smooth = makeGraniteMaps('#9e978b', 101, false);
   const rust = makeGraniteMaps('#888176', 202, true);
   const fine = makeFineGraniteMaps('#938c80', 303);

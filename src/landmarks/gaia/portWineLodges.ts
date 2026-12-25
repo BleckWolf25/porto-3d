@@ -1,7 +1,7 @@
 /**
  * @file portWineLodges.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -18,14 +18,14 @@
  * barrels and wooden port vats. Interiors are not modeled (openings are dark recesses).
  *
  * @since 09/12/2026
- * @updated 24/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { placeAtTerrain, StrutBatch } from '../helpers.ts';
-import { createPortWinePalette, type PortWinePalette } from './portWineLodgesTextures.ts';
+import { createPortWineLodgesPalette, type PortWineLodgesPalette } from './portWineLodgesTextures.ts';
 
 // ---------- TYPES
 type Face = 'front' | 'back' | 'left' | 'right';
@@ -274,7 +274,7 @@ function addRoof(
   }
 }
 
-function buildWing(parent: THREE.Group, p: PortWinePalette, cfg: WingCfg): Wing {
+function buildWing(parent: THREE.Group, p: PortWineLodgesPalette, cfg: WingCfg): Wing {
   const x = cfg.x ?? 0;
   const z = cfg.z ?? 0;
   const baseY = cfg.baseY ?? 0.5;
@@ -343,7 +343,7 @@ function facePoint(wing: Wing, face: Face, along: number, out: number): { x: num
 
 function addWindow(
   parent: THREE.Group,
-  p: PortWinePalette,
+  p: PortWineLodgesPalette,
   wing: Wing,
   face: Face,
   along: number,
@@ -398,7 +398,7 @@ function addWindow(
 
 function windowRow(
   parent: THREE.Group,
-  p: PortWinePalette,
+  p: PortWineLodgesPalette,
   wing: Wing,
   face: Face,
   count: number,
@@ -418,7 +418,7 @@ function windowRow(
 
 function addDoor(
   parent: THREE.Group,
-  p: PortWinePalette,
+  p: PortWineLodgesPalette,
   wing: Wing,
   face: Face,
   along: number,
@@ -458,7 +458,7 @@ function addDoor(
 
 function addArcade(
   parent: THREE.Group,
-  p: PortWinePalette,
+  p: PortWineLodgesPalette,
   wing: Wing,
   face: Face,
   bays: number,
@@ -493,7 +493,7 @@ function addArcade(
 
 function addSign(
   parent: THREE.Group,
-  p: PortWinePalette,
+  p: PortWineLodgesPalette,
   mat: THREE.Material,
   x: number,
   yCenter: number,
@@ -511,7 +511,7 @@ function addSign(
 
 function addRoofSign(
   parent: THREE.Group,
-  p: PortWinePalette,
+  p: PortWineLodgesPalette,
   mat: THREE.Material,
   x: number,
   z: number,
@@ -564,7 +564,7 @@ function addWallSegment(
 
 function addPillar(
   parent: THREE.Group,
-  p: PortWinePalette,
+  p: PortWineLodgesPalette,
   x: number,
   z: number,
   h = 2.6,
@@ -574,7 +574,7 @@ function addPillar(
   addBox(parent, s + 0.26, 0.2, s + 0.26, x, h + 0.05, z, p.graniteTrim, { tileU: 2.5, tileV: 2.5 });
 }
 
-function addIronGate(parent: THREE.Group, p: PortWinePalette, x: number, z: number, w: number, h: number): void {
+function addIronGate(parent: THREE.Group, p: PortWineLodgesPalette, x: number, z: number, w: number, h: number): void {
   // Two low side panels of vertical iron bars
   for (const sx of [-1, 1]) {
     const gx = x + sx * (w / 4 + w * 0.08);
@@ -590,7 +590,7 @@ function addIronGate(parent: THREE.Group, p: PortWinePalette, x: number, z: numb
 
 function addVat(
   parent: THREE.Group,
-  p: PortWinePalette,
+  p: PortWineLodgesPalette,
   x: number,
   z: number,
   r: number,
@@ -617,7 +617,7 @@ function addVat(
 
 function addTun(
   parent: THREE.Group,
-  p: PortWinePalette,
+  p: PortWineLodgesPalette,
   x: number,
   z: number,
   len: number,
@@ -646,7 +646,7 @@ function addTun(
 
 function addBarrels(
   parent: THREE.Group,
-  p: PortWinePalette,
+  p: PortWineLodgesPalette,
   x0: number,
   z0: number,
   x1: number,
@@ -675,7 +675,7 @@ function addBarrels(
 
 function addTree(
   parent: THREE.Group,
-  p: PortWinePalette,
+  p: PortWineLodgesPalette,
   x: number,
   z: number,
   scale = 1,
@@ -700,7 +700,7 @@ function addTree(
   }
 }
 
-function addLamp(parent: THREE.Group, p: PortWinePalette, x: number, z: number, groundY = 0.1): void {
+function addLamp(parent: THREE.Group, p: PortWineLodgesPalette, x: number, z: number, groundY = 0.1): void {
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 3.4, 8), p.iron);
   post.position.set(x, groundY + 1.7, z);
   post.castShadow = true;
@@ -712,7 +712,7 @@ function addLamp(parent: THREE.Group, p: PortWinePalette, x: number, z: number, 
 
 // ---------- LODGE BUILDERS
 
-function buildBurmester(g: THREE.Group, p: PortWinePalette): void {
+function buildBurmester(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 34,
     d: 15,
@@ -750,7 +750,7 @@ function buildBurmester(g: THREE.Group, p: PortWinePalette): void {
   addLamp(g, p, 19, -10);
 }
 
-function buildCalem(g: THREE.Group, p: PortWinePalette): void {
+function buildCalem(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 54,
     d: 17,
@@ -795,7 +795,7 @@ function buildCalem(g: THREE.Group, p: PortWinePalette): void {
   addLamp(g, p, 25, -22);
 }
 
-function buildKopke(g: THREE.Group, p: PortWinePalette): void {
+function buildKopke(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 20,
     d: 15,
@@ -837,7 +837,7 @@ function buildKopke(g: THREE.Group, p: PortWinePalette): void {
   addLamp(g, p, -9, -11);
 }
 
-function buildPortoCruz(g: THREE.Group, p: PortWinePalette): void {
+function buildPortoCruz(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 18,
     d: 18,
@@ -895,7 +895,7 @@ function buildPortoCruz(g: THREE.Group, p: PortWinePalette): void {
   addLamp(g, p, 10, -12);
 }
 
-function buildSandeman(g: THREE.Group, p: PortWinePalette): void {
+function buildSandeman(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 44,
     d: 18,
@@ -943,7 +943,7 @@ function buildSandeman(g: THREE.Group, p: PortWinePalette): void {
   addLamp(g, p, 15, -19);
 }
 
-function buildFerreira(g: THREE.Group, p: PortWinePalette): void {
+function buildFerreira(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 34,
     d: 17,
@@ -989,7 +989,7 @@ function buildFerreira(g: THREE.Group, p: PortWinePalette): void {
   addLamp(g, p, -2, -19);
 }
 
-function buildRamosPinto(g: THREE.Group, p: PortWinePalette): void {
+function buildRamosPinto(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 30,
     d: 17,
@@ -1035,7 +1035,7 @@ function buildRamosPinto(g: THREE.Group, p: PortWinePalette): void {
   addLamp(g, p, 6, -18);
 }
 
-function buildGrahams(g: THREE.Group, p: PortWinePalette): void {
+function buildGrahams(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 56,
     d: 22,
@@ -1092,7 +1092,7 @@ function buildGrahams(g: THREE.Group, p: PortWinePalette): void {
   addLamp(g, p, 6, -19, 0.8);
 }
 
-function buildTaylors(g: THREE.Group, p: PortWinePalette): void {
+function buildTaylors(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 50,
     d: 16,
@@ -1170,7 +1170,7 @@ function buildTaylors(g: THREE.Group, p: PortWinePalette): void {
   addLamp(g, p, 12, -10);
 }
 
-function buildFonseca(g: THREE.Group, p: PortWinePalette): void {
+function buildFonseca(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 32,
     d: 16,
@@ -1210,7 +1210,7 @@ function buildFonseca(g: THREE.Group, p: PortWinePalette): void {
   addLamp(g, p, 8, -10);
 }
 
-function buildOffley(g: THREE.Group, p: PortWinePalette): void {
+function buildOffley(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 38,
     d: 15,
@@ -1249,7 +1249,7 @@ function buildOffley(g: THREE.Group, p: PortWinePalette): void {
   addLamp(g, p, 8, -10);
 }
 
-function buildCroft(g: THREE.Group, p: PortWinePalette): void {
+function buildCroft(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 32,
     d: 17,
@@ -1284,7 +1284,7 @@ function buildCroft(g: THREE.Group, p: PortWinePalette): void {
   addLamp(g, p, -3, -19);
 }
 
-function buildCockburns(g: THREE.Group, p: PortWinePalette): void {
+function buildCockburns(g: THREE.Group, p: PortWineLodgesPalette): void {
   const main = buildWing(g, p, {
     w: 40,
     d: 20,
@@ -1329,7 +1329,7 @@ function buildCockburns(g: THREE.Group, p: PortWinePalette): void {
 
 export function buildPortWineLodges(terrain: TerrainSystem, materials: CityMaterials): THREE.Group {
   void materials;
-  const p = createPortWinePalette();
+  const p = createPortWineLodgesPalette();
   const root = new THREE.Group();
   root.name = 'gaia-port-wine-lodges';
 

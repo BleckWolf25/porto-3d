@@ -1,7 +1,7 @@
 /**
  * @file ponteDluis.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,32 +11,35 @@
  * Builds Ponte Dom Luís I anchored to its WGS84 span.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
+import { createPonteDluisPalette } from './ponteDluisTextures.ts';
 import { StrutBatch } from '../helpers.ts';
 import { createSpanFrame, addLatticeColumnLegs, addOpenPortalPylon, addMasonryBox } from './bridgeHelpers.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
 export function buildPonteLuisI(m: CityMaterials): THREE.Group {
+  const pal = createPonteDluisPalette(m);
+
   const group = createSpanFrame([-8.6096, 41.1407], [-8.6091, 41.1389]);
   group.name = 'ponte-luis-i';
 
-  const iron = m.bridgeSteelBlue;
-  const graniteStone = m.warmLimestone.clone();
+  const iron = pal.bridgeSteelBlue;
+  const graniteStone = pal.warmLimestone.clone();
   graniteStone.color.set('#cfc7b8');
-  const graniteTrim = m.warmLimestone.clone();
+  const graniteTrim = pal.warmLimestone.clone();
   graniteTrim.color.set('#aba293');
-  const walkwayStone = m.warmLimestone.clone();
+  const walkwayStone = pal.warmLimestone.clone();
   walkwayStone.color.set('#c4beb4');
-  const ballastMat = m.asphalt.clone();
+  const ballastMat = pal.asphalt.clone();
   ballastMat.color.set('#565c63');
-  const roadAsphalt = m.asphalt.clone();
+  const roadAsphalt = pal.asphalt.clone();
   roadAsphalt.color.set('#474c52');
-  const railSteel = m.bridgeSteelBlue.clone();
+  const railSteel = pal.bridgeSteelBlue.clone();
   railSteel.color.set('#b9c3cd');
   railSteel.metalness = 0.86;
   railSteel.roughness = 0.28;

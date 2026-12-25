@@ -1,7 +1,7 @@
 /**
  * @file pavilhaoRosaMota.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -18,7 +18,7 @@
  * with steps and circular concrete planters.
  *
  * @since 09/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -26,8 +26,8 @@ import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { placeAtTerrain, StrutBatch, V } from '../helpers.ts';
 import {
-  createRosaMotaPalette,
-  type RosaMotaPalette,
+  createPavilhaoRosaMotaPalette,
+  type PavilhaoRosaMotaPalette,
 } from './pavilhaoRosaMotaTextures.ts';
 
 // ---------- CONSTANTS
@@ -75,7 +75,7 @@ function localTerrainDeltaY(
 
 // ---------- SECTION BUILDERS
 
-function buildPlazaAndPlanters(g: THREE.Group, pal: RosaMotaPalette, plinthBotY: number): void {
+function buildPlazaAndPlanters(g: THREE.Group, pal: PavilhaoRosaMotaPalette, plinthBotY: number): void {
   // Paved circular entrance esplanade apron anchored solidly into Palácio de Cristal bluff
   const apronH = 0.14 - plinthBotY;
   const apron = new THREE.Mesh(
@@ -112,7 +112,7 @@ function buildPlazaAndPlanters(g: THREE.Group, pal: RosaMotaPalette, plinthBotY:
   }
 }
 
-function buildLobbyButtressesAndSign(g: THREE.Group, pal: RosaMotaPalette): void {
+function buildLobbyButtressesAndSign(g: THREE.Group, pal: PavilhaoRosaMotaPalette): void {
   // Solid dark inner backing drum safely behind the glass so hollow sky never shows through
   const core = new THREE.Mesh(new THREE.CylinderGeometry(32.5, 32.5, Y_BEAM, 48), pal.interiorCore);
   core.position.set(0, Y_BEAM * 0.5, 0);
@@ -179,7 +179,7 @@ function buildLobbyButtressesAndSign(g: THREE.Group, pal: RosaMotaPalette): void
   g.add(sign);
 }
 
-function buildRibbedDomeBlistersAndOculus(g: THREE.Group, pal: RosaMotaPalette): void {
+function buildRibbedDomeBlistersAndOculus(g: THREE.Group, pal: PavilhaoRosaMotaPalette): void {
   // Smooth outward-facing LatheGeometry dome shell (bottom -> top points yield outward normals!)
   const profile: THREE.Vector2[] = [];
   const segsR = 26;
@@ -307,7 +307,7 @@ export function buildRosaMota(terrain: TerrainSystem, _m: CityMaterials): THREE.
   );
   const plinthBotY = Math.min(-2.2, minLocalDeltaY - 1.2);
 
-  const pal = createRosaMotaPalette();
+  const pal = createPavilhaoRosaMotaPalette();
   buildPlazaAndPlanters(g, pal, plinthBotY);
   buildLobbyButtressesAndSign(g, pal);
   buildRibbedDomeBlistersAndOculus(g, pal);

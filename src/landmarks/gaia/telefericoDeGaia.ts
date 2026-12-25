@@ -28,7 +28,7 @@ import { lonLatToXZ } from '../../geo/projection.ts';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { StrutBatch } from '../helpers.ts';
-import { createTelefericoPalette, type TelefericoPalette } from './telefericoDeGaiaTextures.ts';
+import { createTelefericoDeGaiaPalette, type TelefericoDeGaiaPalette } from './telefericoDeGaiaTextures.ts';
 
 // ---------- TYPES
 interface BoxOpts {
@@ -303,7 +303,7 @@ function addPrism(
 
 // ---------- SHARED COMPONENT BUILDERS
 
-function addBench(parent: THREE.Object3D, p: TelefericoPalette, x: number, y: number, z: number, ry = 0): void {
+function addBench(parent: THREE.Object3D, p: TelefericoDeGaiaPalette, x: number, y: number, z: number, ry = 0): void {
   const b = new THREE.Group();
   b.position.set(x, y, z);
   b.rotation.y = ry;
@@ -318,7 +318,7 @@ function addBench(parent: THREE.Object3D, p: TelefericoPalette, x: number, y: nu
 
 function addTicketMachine(
   parent: THREE.Object3D,
-  p: TelefericoPalette,
+  p: TelefericoDeGaiaPalette,
   x: number,
   y: number,
   z: number,
@@ -339,7 +339,7 @@ function addTicketMachine(
 
 function addBullwheel(
   parent: THREE.Object3D,
-  p: TelefericoPalette,
+  p: TelefericoDeGaiaPalette,
   cx: number,
   cableY: number,
   cz: number,
@@ -393,7 +393,7 @@ function addBullwheel(
 
 function addStationTrack(
   parent: THREE.Object3D,
-  p: TelefericoPalette,
+  p: TelefericoDeGaiaPalette,
   tires: InstCyl[],
   x0: number,
   x1: number,
@@ -424,7 +424,7 @@ function addStationTrack(
 
 function addPlatformRailings(
   parent: THREE.Object3D,
-  p: TelefericoPalette,
+  p: TelefericoDeGaiaPalette,
   lines: Array<{ z: number; segs: Array<[number, number]> }>,
   plat: number
 ): void {
@@ -452,7 +452,7 @@ function addPlatformRailings(
   instBoxes(parent, p.steelDark, shoes);
 }
 
-function addLinearLights(parent: THREE.Object3D, p: TelefericoPalette, xs: number[], zs: number[], y: number): void {
+function addLinearLights(parent: THREE.Object3D, p: TelefericoDeGaiaPalette, xs: number[], zs: number[], y: number): void {
   const items: InstBox[] = [];
   for (const x of xs) {
     for (const z of zs) {
@@ -464,7 +464,7 @@ function addLinearLights(parent: THREE.Object3D, p: TelefericoPalette, xs: numbe
 
 // ---------- LOWER STATION (CAIS DE GAIA - TENSION)
 
-function buildLowerStation(p: TelefericoPalette): THREE.Group {
+function buildLowerStation(p: TelefericoDeGaiaPalette): THREE.Group {
   const g = new THREE.Group();
   g.name = 'teleferico-lower-station';
   const PLAT = L_PLAT;
@@ -684,7 +684,7 @@ function buildLowerStation(p: TelefericoPalette): THREE.Group {
 
 // ---------- UPPER STATION (JARDIM DO MORRO - DRIVE)
 
-function buildUpperStation(p: TelefericoPalette): THREE.Group {
+function buildUpperStation(p: TelefericoDeGaiaPalette): THREE.Group {
   const g = new THREE.Group();
   g.name = 'teleferico-upper-station';
   const PLAT = U_PLAT;
@@ -1035,7 +1035,7 @@ function buildUpperStation(p: TelefericoPalette): THREE.Group {
 
 // ---------- PYLONS
 
-function makeRockerTrain(p: TelefericoPalette, len: number): THREE.Group {
+function makeRockerTrain(p: TelefericoDeGaiaPalette, len: number): THREE.Group {
   const g = new THREE.Group();
   addBox(g, len, 0.13, 0.34, 0, 0.62, 0, p.steelGalv);
   addBox(g, len * 0.92, 0.1, 0.2, 0, 0.5, 0, p.steelDark);
@@ -1055,7 +1055,7 @@ function makeRockerTrain(p: TelefericoPalette, len: number): THREE.Group {
   return g;
 }
 
-function buildPylon(p: TelefericoPalette, spec: PylonSpec): THREE.Group {
+function buildPylon(p: TelefericoDeGaiaPalette, spec: PylonSpec): THREE.Group {
   const g = new THREE.Group();
   g.name = 'teleferico-pylon';
   const { x, z, groundY, cableY, inSlope, outSlope } = spec;
@@ -1184,7 +1184,7 @@ function buildPylon(p: TelefericoPalette, spec: PylonSpec): THREE.Group {
 
 // ---------- CABINS (CWA OMEGA STYLE, WITH INTERIOR)
 
-function buildCabinTemplate(p: TelefericoPalette): THREE.Group {
+function buildCabinTemplate(p: TelefericoDeGaiaPalette): THREE.Group {
   const g = new THREE.Group();
   g.name = 'teleferico-cabin';
   const FLOOR = -CABIN_FLOOR_DROP; // -4.8
@@ -1301,7 +1301,7 @@ function buildCabinTemplate(p: TelefericoPalette): THREE.Group {
 
 export function buildTelefericoGaia(terrain: TerrainSystem, materials: CityMaterials): THREE.Group {
   void materials;
-  const p = createTelefericoPalette();
+  const p = createTelefericoDeGaiaPalette();
   const root = new THREE.Group();
   root.name = 'teleferico-de-gaia';
 

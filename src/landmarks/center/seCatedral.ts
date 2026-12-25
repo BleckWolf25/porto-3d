@@ -1,7 +1,7 @@
 /**
  * @file seCatedral.ts
  *
- * @version 2.1.0
+ * @version 2.1.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -16,13 +16,14 @@
  * domed apse chapel, chancel, Casa do Cabido, and open-courtyard South Gothic cloister.
  *
  * @since 09/12/2026
- * @updated 10/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { instancedBoxes, placeAtTerrain, StrutBatch, V } from '../helpers.ts';
+import { createSeCatedralPalette, type SeCatedralPalette } from './seCatedralTextures.ts';
 
 // ---------- TYPES
 
@@ -33,24 +34,9 @@ interface BoxItem {
   s: [number, number, number];
 }
 
-interface CathedralPalette {
-  graniteBody: THREE.MeshStandardMaterial;
-  graniteTrim: THREE.MeshStandardMaterial;
-  graniteDark: THREE.MeshStandardMaterial;
-  plasterWall: THREE.MeshStandardMaterial;
-  naveRoof: THREE.MeshStandardMaterial;
-  roofClay: THREE.MeshStandardMaterial;
-  plazaPaving: THREE.MeshStandardMaterial;
-  windowGlass: THREE.MeshStandardMaterial;
-  recessDark: THREE.MeshStandardMaterial;
-  ironWork: THREE.Material;
-  bronze: THREE.Material;
-  clockDial: THREE.Material;
-}
-
 class CathedralBuilder {
   public readonly root: THREE.Group;
-  public readonly pal: CathedralPalette;
+  public readonly pal: SeCatedralPalette;
   public readonly bodyBoxes: BoxItem[] = [];
   public readonly trimBoxes: BoxItem[] = [];
   public readonly darkBoxes: BoxItem[] = [];
@@ -64,7 +50,7 @@ class CathedralBuilder {
 
   private readonly dummy = new THREE.Object3D();
 
-  constructor(root: THREE.Group, pal: CathedralPalette) {
+  constructor(root: THREE.Group, pal: SeCatedralPalette) {
     this.root = root;
     this.pal = pal;
   }
@@ -228,62 +214,6 @@ class CathedralBuilder {
 }
 
 // ---------- HELPER FUNCTIONS
-
-function createPalette(m: CityMaterials): CathedralPalette {
-  const graniteBody = m.clerigosGranite.clone();
-  graniteBody.color.set('#ccc5ba');
-  graniteBody.roughness = 0.85;
-
-  const graniteTrim = m.warmLimestone.clone();
-  graniteTrim.color.set('#e1dbd0');
-  graniteTrim.roughness = 0.78;
-
-  const graniteDark = m.darkGranite.clone();
-  graniteDark.color.set('#978f85');
-  graniteDark.roughness = 0.88;
-
-  const plasterWall = m.whitePlaster.clone();
-  plasterWall.color.set('#f1ece3');
-  plasterWall.roughness = 0.84;
-
-  const naveRoof = m.terracotta.clone();
-  naveRoof.color.set('#967a58');
-  naveRoof.roughness = 0.88;
-
-  const roofClay = m.terracotta.clone();
-  roofClay.color.set('#b4553a');
-  roofClay.roughness = 0.82;
-
-  const plazaPaving = m.terraceStoneGrid.clone();
-  plazaPaving.color.set('#c7c0b4');
-  plazaPaving.roughness = 0.86;
-
-  const windowGlass = m.wroughtIron.clone();
-  windowGlass.color.set('#222e39');
-  windowGlass.roughness = 0.28;
-  windowGlass.metalness = 0.36;
-
-  const recessDark = new THREE.MeshStandardMaterial({
-    color: '#1e1c1a',
-    roughness: 0.92,
-    metalness: 0.05,
-  });
-
-  return {
-    graniteBody,
-    graniteTrim,
-    graniteDark,
-    plasterWall,
-    naveRoof,
-    roofClay,
-    plazaPaving,
-    windowGlass,
-    recessDark,
-    ironWork: m.wroughtIron,
-    bronze: m.bronze,
-    clockDial: m.clockDial,
-  };
-}
 
 function rescaleUVs(geom: THREE.BufferGeometry, scale = 0.14): void {
   const uv = geom.getAttribute('uv') as THREE.BufferAttribute | undefined;
@@ -1179,7 +1109,7 @@ export function buildSeCatedral(terrain: TerrainSystem, m: CityMaterials): THREE
   const g = placeAtTerrain(-8.61110, 41.14290, terrain, 0.22);
   g.name = 'se-catedral';
 
-  const pal = createPalette(m);
+  const pal = createSeCatedralPalette(m);
   const b = new CathedralBuilder(g, pal);
   const bellGeom = createBellGeometry();
 

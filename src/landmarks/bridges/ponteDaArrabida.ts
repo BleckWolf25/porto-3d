@@ -1,7 +1,7 @@
 /**
  * @file ponteDaArrabida.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,29 +11,32 @@
  * Builds Ponte da Arrábida anchored to its WGS84 span.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
+import { createPonteDaArrabidaPalette } from './ponteDaArrabidaTextures.ts';
 import { StrutBatch } from '../helpers.ts';
 import { createSpanFrame, addMasonryBox, buildCurvedArchRibGeometry } from './bridgeHelpers.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
 export function buildPonteArrabida(m: CityMaterials): THREE.Group {
+  const pal = createPonteDaArrabidaPalette(m);
+
   const group = createSpanFrame([-8.6398, 41.1496], [-8.6408, 41.1455]);
   group.name = 'ponte-arrabida';
 
-  const concrete = m.whiteConcrete;
-  const concreteTrim = m.warmLimestone.clone();
+  const concrete = pal.whiteConcrete;
+  const concreteTrim = pal.warmLimestone.clone();
   concreteTrim.color.set('#d2cdc4');
-  const roadSurface = m.asphalt.clone();
+  const roadSurface = pal.asphalt.clone();
   roadSurface.color.set('#6f6b64');
-  const sidewalkMat = m.warmLimestone.clone();
+  const sidewalkMat = pal.warmLimestone.clone();
   sidewalkMat.color.set('#c7c2b9');
-  const laneStripeMat = m.whitePlaster;
-  const poleSteel = m.bridgeSteelBlue.clone();
+  const laneStripeMat = pal.whitePlaster;
+  const poleSteel = pal.bridgeSteelBlue.clone();
   poleSteel.color.set('#aeb6be');
 
   const struts = new StrutBatch();
@@ -171,10 +174,10 @@ export function buildPonteArrabida(m: CityMaterials): THREE.Group {
 
     for (const xSign of [-1, 1]) {
       const tx = xSign * 14.4;
-      addMasonryBox(group, 2.6, towerH, 4.8, tx, towerBaseY + towerH * 0.5, zT, m.towerPerforatedConcrete);
+      addMasonryBox(group, 2.6, towerH, 4.8, tx, towerBaseY + towerH * 0.5, zT, pal.towerPerforatedConcrete);
       addMasonryBox(group, 1.5, towerH, 4.8, xSign * 12.35, towerBaseY + towerH * 0.5, zT, concrete);
       addMasonryBox(group, 4.3, 0.7, 5.2, xSign * 13.65, towerTopY + 0.35, zT, concreteTrim);
-      addMasonryBox(group, 0.28, 4.6, 2.2, xSign * 11.55, deckY + 7.0, zT, m.bronze);
+      addMasonryBox(group, 0.28, 4.6, 2.2, xSign * 11.55, deckY + 7.0, zT, pal.bronze);
 
       const balcY = deckY - 0.6;
       const balcZ = zT - zSign * 3.6;

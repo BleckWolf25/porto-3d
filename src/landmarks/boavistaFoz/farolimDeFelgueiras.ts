@@ -1,7 +1,7 @@
 /**
  * @file farolimDeFelgueiras.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -23,14 +23,14 @@
  * break wall and South cast-iron stanchion double-rail balustrade.
  *
  * @since 09/12/2026
- * @updated 24/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import { lonLatToXZ } from '../../geo/projection.ts';
 import type { CityMaterials } from '../../world/materials.ts';
 import { StrutBatch, V } from '../helpers.ts';
-import { createFarolimPalette, type FarolimPalette } from './farolimDeFelgueirasTextures.ts';
+import { createFarolimDeFelgueirasPalette, type FarolimDeFelgueirasPalette } from './farolimDeFelgueirasTextures.ts';
 
 // ---------- CONSTANTS
 
@@ -215,7 +215,7 @@ function buildPolygonCapXZ(pts: PtXZ[], y: number, uvScale = 0.16): THREE.Buffer
 
 // ---------- SECTION BUILDERS
 
-function buildPierHeadAndApproachMolhe(g: THREE.Group, pal: FarolimPalette): void {
+function buildPierHeadAndApproachMolhe(g: THREE.Group, pal: FarolimDeFelgueirasPalette): void {
   // 1) Horseshoe outer contour (CW in X-right, Z-down: South join -> West tip -> North join)
   const arcSegs = 28;
   const outerContour: PtXZ[] = [[X_NECK_JOIN, PIER_HALF_W], [8.4, 6.2]];
@@ -364,7 +364,7 @@ function buildPierHeadAndApproachMolhe(g: THREE.Group, pal: FarolimPalette): voi
   g.add(knobs);
 }
 
-function buildHexagonalTower(g: THREE.Group, pal: FarolimPalette): void {
+function buildHexagonalTower(g: THREE.Group, pal: FarolimDeFelgueirasPalette): void {
   // 1) Two-stepped hexagonal granite plinth base widening cleanly to deck (input_file_10!)
   const plinth1 = new THREE.Mesh(
     new THREE.CylinderGeometry(1.72, 1.84, 0.28, 6),
@@ -432,7 +432,7 @@ function buildHexagonalTower(g: THREE.Group, pal: FarolimPalette): void {
   }
 }
 
-function buildLanternAndRailing(g: THREE.Group, pal: FarolimPalette): void {
+function buildLanternAndRailing(g: THREE.Group, pal: FarolimDeFelgueirasPalette): void {
   // 1) Signal-red wrought-iron X-braced hexagonal gallery railing (elev_11.png!)
   const railH = 1.02;
   const rRail = R_GALLERY - 0.12;
@@ -569,7 +569,7 @@ function buildLanternAndRailing(g: THREE.Group, pal: FarolimPalette): void {
   g.add(hornBox);
 }
 
-function buildWhiteOgeeAnnex(g: THREE.Group, pal: FarolimPalette): void {
+function buildWhiteOgeeAnnex(g: THREE.Group, pal: FarolimDeFelgueirasPalette): void {
   // Exact whitewashed annex cross-section from elev_11.png: vertical sides -> barrel shoulder -> ogee crest
   const wHalf = 1.40;
   const yWall = 2.04;
@@ -660,7 +660,7 @@ export function buildFarolimFelgueiras(_m: CityMaterials): THREE.Group {
   farolim.position.set(farolPos.x, DECK_WORLD_Y, farolPos.z);
   farolim.rotation.y = MOLHE_ROT_Y;
 
-  const pal = createFarolimPalette();
+  const pal = createFarolimDeFelgueirasPalette();
   buildPierHeadAndApproachMolhe(farolim, pal);
   buildHexagonalTower(farolim, pal);
   buildLanternAndRailing(farolim, pal);

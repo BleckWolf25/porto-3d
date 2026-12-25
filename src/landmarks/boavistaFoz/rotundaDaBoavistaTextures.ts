@@ -28,7 +28,7 @@ import {
 
 // ---------- TYPES
 
-export interface RotundaPalette {
+export interface RotundaDaBoavistaPalette {
   granitePlinth: THREE.MeshStandardMaterial;
   graniteGrooved: THREE.MeshStandardMaterial;
   graniteTrim: THREE.MeshStandardMaterial;
@@ -380,7 +380,7 @@ function makeRingRoadTexture(): THREE.CanvasTexture {
 
 // ---------- PUBLIC API / EXPORTS
 
-export function createRotundaPalette(): RotundaPalette {
+export function createRotundaDaBoavistaPalette(): RotundaDaBoavistaPalette {
   const plinth = makeGraniteMaps('#beb3a0', 101, false);
   const grooved = makeGraniteMaps('#b2a794', 202, true);
   const fine = makeFineStoneMaps('#c2b7a5', 303, false);

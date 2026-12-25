@@ -1,7 +1,7 @@
 /**
  * @file ponteDeSaoJoao.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,32 +11,35 @@
  * Builds Ponte de São João anchored to its WGS84 span.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
+import { createPonteDeSaoJoaoPalette } from './ponteDeSaoJoaoTextures.ts';
 import { StrutBatch } from '../helpers.ts';
 import { createSpanFrame, addMasonryBox, buildTaperedWallGeometry, buildVariableBoxGirderGeometry, buildSculptedPierShaftGeometry } from './bridgeHelpers.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
 export function buildPonteSaoJoao(m: CityMaterials): THREE.Group {
+  const pal = createPonteDeSaoJoaoPalette(m);
+
   const group = createSpanFrame([-8.5956, 41.1408], [-8.5948, 41.1370]);
   group.name = 'ponte-sao-joao';
 
-  const concrete = m.whiteConcrete;
-  const concreteTrim = m.warmLimestone.clone();
+  const concrete = pal.whiteConcrete;
+  const concreteTrim = pal.warmLimestone.clone();
   concreteTrim.color.set('#cfcbc2');
-  const ballastMat = m.asphalt.clone();
+  const ballastMat = pal.asphalt.clone();
   ballastMat.color.set('#585d63');
-  const sleeperWood = m.palmTrunk.clone();
+  const sleeperWood = pal.palmTrunk.clone();
   sleeperWood.color.set('#6b5a4b');
-  const railSteel = m.bridgeSteelBlue.clone();
+  const railSteel = pal.bridgeSteelBlue.clone();
   railSteel.color.set('#bac4ce');
   railSteel.metalness = 0.86;
   railSteel.roughness = 0.28;
-  const poleSteel = m.bridgeSteelBlue.clone();
+  const poleSteel = pal.bridgeSteelBlue.clone();
   poleSteel.color.set('#aeb7c0');
 
   const struts = new StrutBatch();
