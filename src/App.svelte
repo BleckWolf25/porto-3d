@@ -1,7 +1,7 @@
 <!--
   @file App.svelte
 
-  @version 1.0.0
+  @version 1.1.0
   @author BleckWolf25
   @license MIT
 
@@ -13,7 +13,7 @@
   and WebGL scene diagnostics.
 
   @since 09/12/2026
-  @updated 09/12/2026
+  @updated 25/12/2026
 -->
 <script lang="ts">
   // ---------- IMPORTS
@@ -146,6 +146,9 @@
       onTargetMove={handleTargetMove}
       onDiagnostics={(diag) => {
         diagnostics = diag;
+      }}
+      onLandmarkPick={(landmarkId) => {
+        handleSelectLandmark(landmarkId, viewMode === 'landmarks-only');
       }}
       onReady={(api) => {
         sceneApi = api;

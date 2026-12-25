@@ -1,11 +1,14 @@
 /**
  * @file hotLandmarks.ts
  *
- * @version 1.0.2
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
- * @summary District-scoped Vite HMR hot-swapper for hand-modeled Porto landmarks.
+ * @summary District-scoped Vite HMR hot-swapper and staggered lazy builder for hand-modeled Porto landmarks.
+ *
+ * @since 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -24,7 +27,19 @@ interface ActiveBinding {
   terrain: TerrainSystem;
   materials: CityMaterials;
   onSwapped: () => void;
+  timers: Map<string, ReturnType<typeof setTimeout>>;
 }
+
+type DistrictBuilder = (terrain: TerrainSystem, materials: CityMaterials) => THREE.Group;
+
+// ---------- CONSTANTS
+
+const DISTRICTS: Array<{ name: string; build: DistrictBuilder }> = [
+  { name: 'douro-bridges', build: buildDouroBridges },
+  { name: 'center-landmarks', build: buildCenterLandmarks },
+  { name: 'boavista-foz-landmarks', build: buildBoavistaFozLandmarks },
+  { name: 'gaia-landmarks', build: buildGaiaLandmarks }
+];
 
 // ---------- MODULE STATE
 
@@ -34,6 +49,11 @@ let binding: ActiveBinding | null = null;
 
 function replaceDistrict(name: string, nextDistrict: THREE.Group): void {
   if (!binding) return;
+  const pending = binding.timers.get(name);
+  if (pending) {
+    clearTimeout(pending);
+    binding.timers.delete(name);
+  }
   const prev = binding.group.getObjectByName(name);
   if (prev) {
     binding.group.remove(prev);
@@ -52,17 +72,29 @@ export function createHotLandmarksGroup(
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = 'layer-landmarks';
-  group.add(
-    buildDouroBridges(terrain, materials),
-    buildCenterLandmarks(terrain, materials),
-    buildBoavistaFozLandmarks(terrain, materials),
-    buildGaiaLandmarks(terrain, materials)
-  );
-  binding = { group, terrain, materials, onSwapped };
+  const active: ActiveBinding = { group, terrain, materials, onSwapped, timers: new Map() };
+  binding = active;
+
+  for (const district of DISTRICTS) {
+    const timer = setTimeout(() => {
+      active.timers.delete(district.name);
+      if (binding !== active) return;
+      group.add(district.build(terrain, materials));
+      onSwapped();
+    }, 0);
+    active.timers.set(district.name, timer);
+  }
+
   return group;
 }
 
 export function clearHotLandmarksBinding(): void {
+  if (binding) {
+    for (const timer of binding.timers.values()) {
+      clearTimeout(timer);
+    }
+    binding.timers.clear();
+  }
   binding = null;
 }
 

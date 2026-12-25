@@ -1,7 +1,7 @@
 <!--
   @file PortoScene.svelte
 
-  @version 2.2.0
+  @version 2.3.0
   @author BleckWolf25
   @license MIT
 
@@ -11,16 +11,16 @@
   Delegates Web Worker / HMR cache / fallback loading to cityLoader.ts, supports instant lighting
   mode switching between Full City and Landmarks-Only, precompiles shaders before reveal, throttles
   Sky environment updates while the sun sliders move, gates shadow-map updates to dirty changes,
-  and throttles diagnostic updates while orbiting.
+  throttles diagnostic updates while orbiting, and picks landmarks on canvas clicks.
 
   @since 09/12/2026
-  @updated 23/12/2026
+  @updated 25/12/2026
 -->
 <script lang="ts">
   // ---------- IMPORTS
   import { onMount, tick } from 'svelte';
   import * as THREE from 'three';
-  import type { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js';
+  import type { OrbitControls as OrbitControlsImpl } from 'three/addons/controls/OrbitControls.js';
   import { T, useTask, useThrelte } from '@threlte/core';
   import { OrbitControls, Sky } from '@threlte/extras';
   import { lonLatToXZ, xzToLonLat } from '../geo/projection.ts';
@@ -49,6 +49,7 @@
     onOsmProgress?: (info: OsmProgressPayload) => void;
     onTargetMove?: (lat: number, lon: number, elev: number) => void;
     onDiagnostics?: (diag: SceneDiagnostics) => void;
+    onLandmarkPick?: (landmarkId: string) => void;
     onReady?: (api: PortoSceneApi) => void;
   }
 
@@ -65,6 +66,7 @@
   const SHADOW_HALF = 600;
   const ISOLATED_SHADOW_HALF = 100;
   const DIAGNOSTICS_THROTTLE_MS = 200;
+  const PICK_MAX_MOVE_PX = 6;
 
   function activeShadowHalf(): number {
     return isolatedLandmarkId ? ISOLATED_SHADOW_HALF : SHADOW_HALF;
@@ -80,6 +82,7 @@
     onOsmProgress,
     onTargetMove,
     onDiagnostics,
+    onLandmarkPick,
     onReady,
   }: Props = $props();
 
@@ -117,6 +120,9 @@
   let skyElevationDeg = $state(29);
   let skyAzimuthDeg = $state(232);
   let skyUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+  let pointerDown: { id: number; x: number; y: number } | null = null;
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
 
   let activeTween: TweenState | null = null;
   let loaderHandle: CityLoaderHandle | null = null;
@@ -152,6 +158,53 @@
       // Compilation is best effort; rendering still succeeds without it.
     }
     invalidate();
+  }
+
+  function pickLandmarkAt(event: PointerEvent): string | null {
+    if (!cameraRef || !landmarksGroup) return null;
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointerNdc.set(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    raycaster.setFromCamera(pointerNdc, cameraRef);
+
+    const targets: THREE.Object3D[] = [];
+    for (const district of landmarksGroup.children) {
+      if (!district.visible) continue;
+      for (const child of district.children) {
+        if (child.visible) targets.push(child);
+      }
+    }
+    if (targets.length === 0) return null;
+
+    const hits = raycaster.intersectObjects(targets, true);
+    for (const hit of hits) {
+      let node: THREE.Object3D | null = hit.object;
+      while (node && node.parent && node.parent.parent !== landmarksGroup) {
+        node = node.parent;
+      }
+      if (!node) continue;
+      const entry = LANDMARK_CATALOG.find((item) => item.meshNames.includes(node.name));
+      if (entry) return entry.id;
+    }
+    return null;
+  }
+
+  function handleCanvasPointerDown(event: PointerEvent): void {
+    if (event.button !== 0 || event.pointerType === 'touch') return;
+    pointerDown = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+
+  function handleCanvasPointerUp(event: PointerEvent): void {
+    if (!pointerDown || pointerDown.id !== event.pointerId) return;
+    const moved = Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y);
+    pointerDown = null;
+    if (moved > PICK_MAX_MOVE_PX) return;
+    const landmarkId = pickLandmarkAt(event);
+    if (landmarkId) {
+      onLandmarkPick?.(landmarkId);
+    }
   }
 
   function emitDiagnostics(): void {
@@ -434,6 +487,9 @@
   // ---------- LIFECYCLE
   onMount(() => {
     setPreferredAnisotropy(renderer.capabilities.getMaxAnisotropy());
+    const canvas = renderer.domElement;
+    canvas.addEventListener('pointerdown', handleCanvasPointerDown);
+    canvas.addEventListener('pointerup', handleCanvasPointerUp);
 
     const api: PortoSceneApi = {
       flyToPreset,
@@ -500,6 +556,8 @@
 
     return () => {
       tweenTask.stop();
+      canvas.removeEventListener('pointerdown', handleCanvasPointerDown);
+      canvas.removeEventListener('pointerup', handleCanvasPointerUp);
       loaderHandle?.destroy();
       loaderHandle = null;
     };

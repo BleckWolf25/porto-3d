@@ -1,7 +1,7 @@
 /**
  * @file helpers.ts
  *
- * @version 1.1.0
+ * @version 1.2.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -10,7 +10,8 @@
  * @description
  * Provides terrain-anchored group placement, shadow-enabled box helpers, instanced cylinder
  * strut and box batchers, convex hull solid UV projection, architectural quad inset panels,
- * mullion grids, and super-elliptical lofted stadium ring geometries.
+ * mullion grids, super-elliptical lofted stadium ring geometries, and per-material static
+ * mesh merging.
  *
  * @since 09/12/2026
  * @updated 25/12/2026
@@ -18,6 +19,7 @@
 // ---------- IMPORTS
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { lonLatToXZ } from '../geo/projection.ts';
 import type { TerrainSystem } from '../world/terrain.ts';
 
@@ -98,6 +100,66 @@ export function addShadowBox(
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
+}
+
+export function mergeStaticMeshes(root: THREE.Group): void {
+  root.updateMatrixWorld(true);
+  const rootInverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const relative = new THREE.Matrix4();
+  interface Bucket {
+    material: THREE.Material;
+    castShadow: boolean;
+    receiveShadow: boolean;
+    geoms: THREE.BufferGeometry[];
+    meshes: THREE.Mesh[];
+  }
+  const buckets = new Map<string, Bucket>();
+
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || (mesh as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return;
+    if (Array.isArray(mesh.material)) return;
+    const material = mesh.material as THREE.Material;
+    if (material.transparent) return;
+    const attrs = Object.keys(mesh.geometry.attributes).sort().join(',');
+    const indexed = mesh.geometry.index ? 'i' : 'n';
+    const key = `${material.uuid}|${mesh.castShadow ? 1 : 0}|${mesh.receiveShadow ? 1 : 0}|${indexed}|${attrs}`;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = {
+        material,
+        castShadow: mesh.castShadow,
+        receiveShadow: mesh.receiveShadow,
+        geoms: [],
+        meshes: []
+      };
+      buckets.set(key, bucket);
+    }
+    relative.multiplyMatrices(rootInverse, mesh.matrixWorld);
+    const geom = mesh.geometry.clone();
+    geom.applyMatrix4(relative);
+    bucket.geoms.push(geom);
+    bucket.meshes.push(mesh);
+  });
+
+  let mergedIndex = 0;
+  for (const bucket of buckets.values()) {
+    if (bucket.meshes.length < 2) {
+      bucket.geoms[0].dispose();
+      continue;
+    }
+    const merged = BufferGeometryUtils.mergeGeometries(bucket.geoms, false);
+    for (const geom of bucket.geoms) geom.dispose();
+    if (!merged) continue;
+    const mergedMesh = new THREE.Mesh(merged, bucket.material);
+    mergedMesh.castShadow = bucket.castShadow;
+    mergedMesh.receiveShadow = bucket.receiveShadow;
+    mergedMesh.name = `${root.name}-merged-${mergedIndex++}`;
+    for (const mesh of bucket.meshes) {
+      mesh.removeFromParent();
+    }
+    root.add(mergedMesh);
+  }
 }
 
 export function doubleSided<T extends THREE.Material>(mat: T): T {

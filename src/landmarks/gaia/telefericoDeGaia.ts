@@ -1,7 +1,7 @@
 /**
  * @file telefericoDeGaia.ts
  *
- * @version 2.0.1
+ * @version 2.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -27,7 +27,7 @@ import * as THREE from 'three';
 import { lonLatToXZ } from '../../geo/projection.ts';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
-import { StrutBatch } from '../helpers.ts';
+import { mergeStaticMeshes, StrutBatch } from '../helpers.ts';
 import { createTelefericoDeGaiaPalette, type TelefericoDeGaiaPalette } from './telefericoDeGaiaTextures.ts';
 
 // ---------- TYPES
@@ -1466,6 +1466,13 @@ export function buildTelefericoDeGaia(terrain: TerrainSystem, materials: CityMat
     cabinGroup.add(cabin);
   });
   line.add(cabinGroup);
+
+  mergeStaticMeshes(lower);
+  mergeStaticMeshes(upper);
+  mergeStaticMeshes(pylonGroup);
+  for (const cabin of cabinGroup.children) {
+    if (cabin instanceof THREE.Group) mergeStaticMeshes(cabin);
+  }
 
   return root;
 }

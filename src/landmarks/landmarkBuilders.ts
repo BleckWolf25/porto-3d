@@ -1,7 +1,7 @@
 /**
  * @file landmarkBuilders.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -9,8 +9,9 @@
  *
  * @description
  * Adapts the per-landmark builders to one (terrain, materials) signature so the district
- * aggregators can compose their group straight from LANDMARK_MANIFEST. Kept outside the data
- * tree because builders import three; the data tree stays three-free for the OSM worker.
+ * aggregators can compose their group straight from LANDMARK_MANIFEST, merges static opaque
+ * meshes per material to cut draw calls, and stays outside the data tree so the data tree
+ * remains three-free for the OSM worker.
  *
  * @since 25/12/2026
  * @updated 25/12/2026
@@ -19,6 +20,7 @@
 import * as THREE from 'three';
 import type { CityMaterials } from '../world/materials.ts';
 import type { TerrainSystem } from '../world/terrain.ts';
+import { mergeStaticMeshes } from './helpers.ts';
 import { buildCasaDaMusica } from './boavistaFoz/casaDaMusica.ts';
 import { buildCasteloDoQueijo } from './boavistaFoz/casteloDoQueijo.ts';
 import { buildEstadioDoDragao } from './boavistaFoz/estadioDoDragao.ts';
@@ -59,7 +61,19 @@ export type LandmarkBuilder = (terrain: TerrainSystem, materials: CityMaterials)
 
 // ---------- CONSTANTS
 
-export const LANDMARK_BUILDERS: Record<string, LandmarkBuilder> = {
+const MERGE_SKIP = new Set(['rotunda-da-boavista']);
+
+function wrapBuilder(id: string, builder: LandmarkBuilder): LandmarkBuilder {
+  return (terrain, materials) => {
+    const group = builder(terrain, materials);
+    if (!MERGE_SKIP.has(id)) {
+      mergeStaticMeshes(group);
+    }
+    return group;
+  };
+}
+
+const RAW_BUILDERS: Record<string, LandmarkBuilder> = {
   'ponte-dom-luis-i': (_terrain, materials) => buildPonteDomLuisI(materials),
   'ponte-arrabida': (_terrain, materials) => buildPonteDaArrabida(materials),
   'ponte-infante': (_terrain, materials) => buildPonteDoInfante(materials),
@@ -91,3 +105,7 @@ export const LANDMARK_BUILDERS: Record<string, LandmarkBuilder> = {
   'gaia-port-wine-lodges': buildPortWineLodges,
   'teleferico-de-gaia': buildTelefericoDeGaia
 };
+
+export const LANDMARK_BUILDERS: Record<string, LandmarkBuilder> = Object.fromEntries(
+  Object.entries(RAW_BUILDERS).map(([id, builder]) => [id, wrapBuilder(id, builder)])
+);
