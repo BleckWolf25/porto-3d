@@ -91,7 +91,6 @@ export function createCamaraMunicipalDoPortoPalette(m: CityMaterials): CamaraMun
   poolWater.color.set('#265e68');
   poolWater.roughness = 0.26;
   poolWater.metalness = 0.08;
-  poolWater.envMapIntensity = 0.38;
 
   const weirStone = m.darkGranite.clone();
   weirStone.color.set('#4c4a46');

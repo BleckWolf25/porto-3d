@@ -1,7 +1,7 @@
 /**
  * @file landmarkTextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,11 +13,11 @@
  * calçada portuguesa paving, clock dials, Estádio do Dragão turf, and water normal maps.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { finalizeTexture, makeCanvas, type PBRMaps } from './canvasUtils.ts';
+import { finalizeTexture, getPreferredAnisotropy, makeCanvas, type PBRMaps } from './canvasUtils.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
@@ -466,7 +466,7 @@ export function createFootballPitchTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = getPreferredAnisotropy();
   return tex;
 }
 
@@ -544,5 +544,6 @@ export function createWaterNormalTexture(): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(160, 90);
+  tex.anisotropy = getPreferredAnisotropy();
   return tex;
 }

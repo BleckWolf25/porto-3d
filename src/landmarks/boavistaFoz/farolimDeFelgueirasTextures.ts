@@ -23,6 +23,7 @@ import * as THREE from 'three';
 import {
   createCanvasTexture,
   drawToroidalBlotch,
+  getPreferredAnisotropy,
   makeCanvas,
   mulberry32
 } from '../../world/materials/canvasUtils.ts';
@@ -202,19 +203,19 @@ function makePierDrumMaps(): {
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.ClampToEdgeWrapping;
-  map.anisotropy = 4;
+  map.anisotropy = getPreferredAnisotropy();
 
   const bumpMap = new THREE.CanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = THREE.RepeatWrapping;
   bumpMap.wrapT = THREE.ClampToEdgeWrapping;
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = getPreferredAnisotropy();
 
   const roughnessMap = new THREE.CanvasTexture(cRough);
   roughnessMap.colorSpace = THREE.NoColorSpace;
   roughnessMap.wrapS = THREE.RepeatWrapping;
   roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
-  roughnessMap.anisotropy = 4;
+  roughnessMap.anisotropy = getPreferredAnisotropy();
 
   return { map, bumpMap, roughnessMap };
 }
@@ -486,7 +487,6 @@ export function createFarolimDeFelgueirasPalette(): FarolimDeFelgueirasPalette {
       metalness: 0.08,
       transparent: true,
       opacity: 0.36,
-      envMapIntensity: 1.25,
       side: THREE.DoubleSide,
     }),
     beaconCore: new THREE.MeshStandardMaterial({

@@ -19,7 +19,7 @@
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { createCanvasTexture, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
+import { createCanvasTexture, getPreferredAnisotropy, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 export interface PortWineLodgesPalette {
@@ -388,7 +388,7 @@ function makeSignMaterial(text: string, style: SignStyle): THREE.MeshStandardMat
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = getPreferredAnisotropy();
   return new THREE.MeshStandardMaterial({
     map: tex,
     roughness: 0.58,
@@ -525,7 +525,6 @@ export function createPortWineLodgesPalette(): PortWineLodgesPalette {
       color: '#1f2830',
       roughness: 0.2,
       metalness: 0.3,
-      envMapIntensity: 0.35,
     }),
     windowLit: new THREE.MeshStandardMaterial({
       color: '#d8c6a2',

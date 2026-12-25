@@ -1,7 +1,7 @@
 /**
  * @file igrejaDoCarmoTextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -18,7 +18,7 @@
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
-import { makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
+import { getPreferredAnisotropy, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 
@@ -124,12 +124,12 @@ function makePortoGraniteMaps(): {
   const map = new THREE.CanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 4;
+  map.anisotropy = getPreferredAnisotropy();
 
   const bumpMap = new THREE.CanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = getPreferredAnisotropy();
 
   return { map, bumpMap };
 }
@@ -330,15 +330,15 @@ function finalizeAzulejoCanvas(
 
   const map = new THREE.CanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = getPreferredAnisotropy();
 
   const bumpMap = new THREE.CanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = getPreferredAnisotropy();
 
   const roughnessMap = new THREE.CanvasTexture(cRough);
   roughnessMap.colorSpace = THREE.NoColorSpace;
-  roughnessMap.anisotropy = 4;
+  roughnessMap.anisotropy = getPreferredAnisotropy();
 
   return { map, bumpMap, roughnessMap };
 }
@@ -437,12 +437,12 @@ function makeTowerPatternAzulejoMaps(): {
   const map = new THREE.CanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 4;
+  map.anisotropy = getPreferredAnisotropy();
 
   const bumpMap = new THREE.CanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = getPreferredAnisotropy();
 
   return { map, bumpMap };
 }
@@ -496,12 +496,12 @@ function makeTerracottaTileMaps(): {
   const map = new THREE.CanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 4;
+  map.anisotropy = getPreferredAnisotropy();
 
   const bumpMap = new THREE.CanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = getPreferredAnisotropy();
 
   return { map, bumpMap };
 }
@@ -531,7 +531,7 @@ function makeCarvedWoodDoorTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = getPreferredAnisotropy();
   return tex;
 }
 

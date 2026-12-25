@@ -1,7 +1,7 @@
 /**
  * @file mercadoDoBolhaoTextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -17,7 +17,7 @@
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
-import { makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
+import { getPreferredAnisotropy, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 
@@ -81,13 +81,13 @@ function makeSlateShingleMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.Canv
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(3, 3);
-  map.anisotropy = 4;
+  map.anisotropy = getPreferredAnisotropy();
 
   const bumpMap = new THREE.CanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
   bumpMap.repeat.set(3, 3);
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = getPreferredAnisotropy();
 
   return { map, bumpMap };
 }
@@ -124,12 +124,12 @@ function makeGraniteBaseMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.Canva
   const map = new THREE.CanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 4;
+  map.anisotropy = getPreferredAnisotropy();
 
   const bumpMap = new THREE.CanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = getPreferredAnisotropy();
 
   return { map, bumpMap };
 }
@@ -168,13 +168,13 @@ function makeCourtyardPavingMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.C
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(9, 20);
-  map.anisotropy = 4;
+  map.anisotropy = getPreferredAnisotropy();
 
   const bumpMap = new THREE.CanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
   bumpMap.repeat.set(9, 20);
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = getPreferredAnisotropy();
 
   return { map, bumpMap };
 }
@@ -193,7 +193,7 @@ function makeWingZincMaps(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(cCol);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = getPreferredAnisotropy();
   return tex;
 }
 

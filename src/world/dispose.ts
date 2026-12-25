@@ -1,7 +1,7 @@
 /**
  * @file dispose.ts
  *
- * @version 1.1.1
+ * @version 1.1.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -21,20 +21,20 @@ import * as THREE from 'three';
 function disposeMaterial(
   mat: THREE.Material,
   disposedTextures: Set<THREE.Texture>,
-  disposeSharedTextures: boolean
+  disposeSharedResources: boolean
 ): void {
   const std = mat as unknown as Record<string, unknown>;
   for (const key of ['map', 'bumpMap', 'roughnessMap', 'normalMap', 'emissiveMap', 'aoMap']) {
     const val = std[key];
     if (val instanceof THREE.Texture && !disposedTextures.has(val)) {
-      if (!disposeSharedTextures && val.userData?.shared === true) {
+      if (!disposeSharedResources && val.userData?.shared === true) {
         continue;
       }
       disposedTextures.add(val);
       val.dispose();
     }
   }
-  if (!disposeSharedTextures && mat.userData?.shared === true) {
+  if (!disposeSharedResources && mat.userData?.shared === true) {
     return;
   }
   mat.dispose();
@@ -43,7 +43,7 @@ function disposeMaterial(
 // ---------- PUBLIC API / EXPORTS
 export function disposeObject3D(
   root: THREE.Object3D | null | undefined,
-  disposeSharedTextures = false
+  disposeSharedResources = false
 ): void {
   if (!root) return;
   const disposedGeoms = new Set<THREE.BufferGeometry>();
@@ -54,19 +54,21 @@ export function disposeObject3D(
     const mesh = obj as THREE.Mesh;
     if (mesh.geometry && !disposedGeoms.has(mesh.geometry)) {
       disposedGeoms.add(mesh.geometry);
-      mesh.geometry.dispose();
+      if (disposeSharedResources || mesh.geometry.userData?.shared !== true) {
+        mesh.geometry.dispose();
+      }
     }
     const mat = mesh.material;
     if (Array.isArray(mat)) {
       for (const m of mat) {
         if (m && !disposedMats.has(m)) {
           disposedMats.add(m);
-          disposeMaterial(m, disposedTextures, disposeSharedTextures);
+          disposeMaterial(m, disposedTextures, disposeSharedResources);
         }
       }
     } else if (mat && !disposedMats.has(mat)) {
       disposedMats.add(mat);
-      disposeMaterial(mat, disposedTextures, disposeSharedTextures);
+              disposeMaterial(mat, disposedTextures, disposeSharedResources);
     }
   });
 }

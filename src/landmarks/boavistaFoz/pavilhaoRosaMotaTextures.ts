@@ -288,7 +288,6 @@ export function createPavilhaoRosaMotaPalette(): PavilhaoRosaMotaPalette {
       map: makeLobbyCurtainTexture(),
       roughness: 0.24,
       metalness: 0.22,
-      envMapIntensity: 0.42,
     }),
     interiorCore: new THREE.MeshStandardMaterial({
       color: '#2c3033',

@@ -1,7 +1,7 @@
 /**
  * @file canvasUtils.ts
  *
- * @version 1.1.0
+ * @version 1.2.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -26,7 +26,19 @@ export interface PBRMaps {
   roughnessMap: THREE.CanvasTexture;
 }
 
+// ---------- STATE
+
+let preferredAnisotropy = 4;
+
 // ---------- PUBLIC API / EXPORTS
+
+export function setPreferredAnisotropy(maxAnisotropy: number): void {
+  preferredAnisotropy = Math.max(1, Math.min(8, Math.floor(maxAnisotropy)));
+}
+
+export function getPreferredAnisotropy(): number {
+  return preferredAnisotropy;
+}
 
 export function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
@@ -48,7 +60,7 @@ export function finalizeTexture(
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repX, repY);
-  tex.anisotropy = 4;
+  tex.anisotropy = preferredAnisotropy;
   return tex;
 }
 
@@ -72,7 +84,7 @@ export function createCanvasTexture(
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   tex.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = preferredAnisotropy;
   return tex;
 }
 
@@ -116,7 +128,7 @@ export function createSignMaterial(text: string, bgHex: string, fgHex: string): 
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = preferredAnisotropy;
   return new THREE.MeshStandardMaterial({
     map: tex,
     roughness: 0.55,

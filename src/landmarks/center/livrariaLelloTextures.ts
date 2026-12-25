@@ -828,13 +828,11 @@ export function createLivrariaLelloPalette(): LivrariaLelloPalette {
       emissiveIntensity: 0.45,
       roughness: 0.42,
       metalness: 0.06,
-      envMapIntensity: 0.3,
     }),
     rearWindowGlass: new THREE.MeshStandardMaterial({
       color: '#1b2630',
       roughness: 0.18,
       metalness: 0.12,
-      envMapIntensity: 0.4,
     }),
     darkWood: new THREE.MeshStandardMaterial({
       color: '#3f2b22',

@@ -505,26 +505,22 @@ export function createHospitalSantoAntonioPalette(): HospitalSantoAntonioPalette
       map: makeGeorgianWindowTexture(192, 320, 3, 5, false),
       roughness: 0.24,
       metalness: 0.12,
-      envMapIntensity: 0.25,
     }),
     windowArched: new THREE.MeshStandardMaterial({
       map: makeGeorgianWindowTexture(192, 320, 3, 4, true),
       alphaTest: 0.5,
       roughness: 0.24,
       metalness: 0.12,
-      envMapIntensity: 0.25,
     }),
     windowSquare: new THREE.MeshStandardMaterial({
       map: makeGeorgianWindowTexture(160, 160, 3, 2, false),
       roughness: 0.24,
       metalness: 0.12,
-      envMapIntensity: 0.25,
     }),
     windowOculus: new THREE.MeshStandardMaterial({
       map: makeOculusWindowTexture(),
       roughness: 0.26,
       metalness: 0.12,
-      envMapIntensity: 0.25,
     }),
     panelDoor: new THREE.MeshStandardMaterial({
       map: makePanelDoorTexture(),

@@ -1,7 +1,7 @@
 /**
  * @file helpers.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,13 +13,20 @@
  * mullion grids, and super-elliptical lofted stadium ring geometries.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { lonLatToXZ } from '../geo/projection.ts';
 import type { TerrainSystem } from '../world/terrain.ts';
+
+// ---------- CONSTANTS
+
+const UNIT_BOX_GEOMETRY = new THREE.BoxGeometry(1, 1, 1);
+UNIT_BOX_GEOMETRY.userData.shared = true;
+
+const STRUT_GEOMETRIES = new Map<number, THREE.CylinderGeometry>();
 
 // ---------- TYPES
 
@@ -33,6 +40,16 @@ export interface RingSection {
 }
 
 // ---------- HELPER FUNCTIONS
+
+function getStrutGeometry(sides: number): THREE.CylinderGeometry {
+  let geom = STRUT_GEOMETRIES.get(sides);
+  if (!geom) {
+    geom = new THREE.CylinderGeometry(1, 1, 1, sides, 1, true);
+    geom.userData.shared = true;
+    STRUT_GEOMETRIES.set(sides, geom);
+  }
+  return geom;
+}
 
 function quadPoint(q: Quad, u: number, v: number): THREE.Vector3 {
   const bottom = q[0].clone().lerp(q[1], u);
@@ -74,8 +91,9 @@ export function addShadowBox(
   z: number,
   mat: THREE.Material
 ): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const mesh = new THREE.Mesh(UNIT_BOX_GEOMETRY, mat);
   mesh.position.set(x, y, z);
+  mesh.scale.set(w, h, d);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   parent.add(mesh);
@@ -109,7 +127,7 @@ export class StrutBatch {
   }
 
   public build(mat: THREE.Material, sides = 6): THREE.InstancedMesh {
-    const geom = new THREE.CylinderGeometry(1, 1, 1, sides);
+    const geom = getStrutGeometry(sides);
     const mesh = new THREE.InstancedMesh(geom, mat, Math.max(1, this.items.length));
     mesh.count = this.items.length;
     const dummy = new THREE.Object3D();
@@ -143,7 +161,7 @@ export function instancedBoxes(
   items: { p: THREE.Vector3; ry?: number; rz?: number; s?: [number, number, number] }[],
   castShadow = true
 ): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, Math.max(1, items.length));
+  const mesh = new THREE.InstancedMesh(UNIT_BOX_GEOMETRY, mat, Math.max(1, items.length));
   mesh.count = items.length;
   const d = new THREE.Object3D();
   items.forEach((it, i) => {

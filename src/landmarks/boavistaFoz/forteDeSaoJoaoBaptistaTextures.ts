@@ -549,7 +549,6 @@ export function createForteDeSaoJoaoBaptistaPalette(): ForteDeSaoJoaoBaptistaPal
       color: '#202b35',
       roughness: 0.22,
       metalness: 0.28,
-      envMapIntensity: 0.35,
     }),
     windowLit: new THREE.MeshStandardMaterial({
       color: '#c8dce8',

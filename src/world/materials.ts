@@ -1,7 +1,7 @@
 /**
  * @file materials.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -9,8 +9,9 @@
  *
  * @description
  * Instantiates all Three.js materials used across procedural city chunks and hand-made landmarks,
- * tuning riverWater albedo and Fresnel roughness/envMapIntensity to eliminate harsh sky glare,
- * establishing depth-offset priority between roads and parks, and preventing unlit black materials.
+ * tuning riverWater albedo and roughness to prevent harsh sky glare (environment lighting is
+ * scaled globally by scene.environmentIntensity), establishing depth-offset priority between
+ * roads and parks, and preventing unlit black materials.
  *
  * @since 09/12/2026
  * @updated 25/12/2026
@@ -269,7 +270,6 @@ export function createCityMaterials(): CityMaterials {
       roughness: 0.08,
       metalness: 0.18,
       reflectivity: 0.9,
-      envMapIntensity: 1.35,
       transparent: true,
       opacity: 0.78,
     }),
@@ -343,14 +343,13 @@ export function createCityMaterials(): CityMaterials {
       roughness: 0.82,
       side: THREE.DoubleSide,
     }),
-    // Deep Douro teal with controlled roughness and low envMapIntensity to prevent harsh white glare
+    // Deep Douro teal with controlled roughness to prevent harsh white glare
     riverWater: new THREE.MeshStandardMaterial({
       color: '#0e2d36',
       normalMap: waterNormal,
       normalScale: new THREE.Vector2(0.24, 0.24),
       roughness: 0.56,
       metalness: 0.02,
-      envMapIntensity: 0.22,
     }),
     treeTrunk: new THREE.MeshStandardMaterial({
       color: '#4c3a2b',

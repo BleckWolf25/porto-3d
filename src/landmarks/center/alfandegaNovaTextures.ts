@@ -17,7 +17,7 @@
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
+import { getPreferredAnisotropy, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
 import type { CityMaterials } from '../../world/materials.ts';
 
 // ---------- TYPES
@@ -136,12 +136,12 @@ function makeGraniteMaps(rusticated: boolean): {
   const map = new THREE.CanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 4;
+  map.anisotropy = getPreferredAnisotropy();
 
   const bumpMap = new THREE.CanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = getPreferredAnisotropy();
 
   return { map, bumpMap };
 }
@@ -209,12 +209,12 @@ function makeTerracottaMaps(): {
   const map = new THREE.CanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 4;
+  map.anisotropy = getPreferredAnisotropy();
 
   const bumpMap = new THREE.CanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.anisotropy = 4;
+  bumpMap.anisotropy = getPreferredAnisotropy();
 
   return { map, bumpMap };
 }
@@ -244,7 +244,7 @@ function makeDoorBlueTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = getPreferredAnisotropy();
   return tex;
 }
 
@@ -301,7 +301,7 @@ function makeCoatOfArmsTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = getPreferredAnisotropy();
   return tex;
 }
 

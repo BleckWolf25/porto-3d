@@ -473,7 +473,6 @@ export function createCasteloDoQueijoPalette(): CasteloDoQueijoPalette {
       map: makeSkylightRoofTexture(),
       roughness: 0.34,
       metalness: 0.32,
-      envMapIntensity: 0.45,
     }),
     drawbridgeWood: new THREE.MeshStandardMaterial({
       map: makeDrawbridgePlankTexture(),

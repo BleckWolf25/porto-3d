@@ -1,7 +1,7 @@
 /**
  * @file terrainMesh.ts
  *
- * @version 1.1.0
+ * @version 1.1.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,11 +13,12 @@
  * colors, and in-place geometry refresh after OSM water polygon terrain clamping.
  *
  * @since 09/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { WorldBoundsXZ } from '../../geo/projection.ts';
+import { getPreferredAnisotropy } from '../materials/canvasUtils.ts';
 
 // ---------- CONSTANTS
 
@@ -76,12 +77,14 @@ function createTerrainDetailMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.C
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(220, 150);
+  map.anisotropy = getPreferredAnisotropy();
 
   const bumpMap = new THREE.CanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = THREE.RepeatWrapping;
   bumpMap.wrapT = THREE.RepeatWrapping;
   bumpMap.repeat.set(220, 150);
+  bumpMap.anisotropy = getPreferredAnisotropy();
 
   return { map, bumpMap };
 }

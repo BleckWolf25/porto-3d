@@ -1,7 +1,7 @@
 /**
  * @file materialsAndLandmarks.test.ts
  *
- * @version 1.2.0
+ * @version 1.2.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -126,7 +126,6 @@ describe('materials and hand-made landmarks integrity', () => {
     const m = createCityMaterials();
     assert.ok(m.riverWater.roughness >= 0.48);
     assert.ok(m.riverWater.metalness <= 0.05);
-    assert.ok(m.riverWater.envMapIntensity <= 0.30);
 
     const waterLum = (m.riverWater.color.r + m.riverWater.color.g + m.riverWater.color.b) / 3;
     assert.ok(waterLum < 0.15, `expected dark riverWater color, got luminance ${waterLum}`);

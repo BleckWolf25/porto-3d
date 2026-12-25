@@ -1,23 +1,24 @@
 <!--
   @file PortoScene.svelte
 
-  @version 2.1.0
+  @version 2.2.0
   @author BleckWolf25
   @license MIT
 
   @summary Core Threlte 3D scene orchestrating Porto terrain, stitched water, landmarks, and city loading.
 
   @description
-  Delegates Web Worker / HMR cache / fallback loading to cityLoader.ts, supports instantaneous
-  Sky/environment toggling between Full City and Landmarks-Only mode without shader recompilation,
-  gates shadow-map updates to dirty state changes, and throttles diagnostic updates while orbiting.
+  Delegates Web Worker / HMR cache / fallback loading to cityLoader.ts, supports instant lighting
+  mode switching between Full City and Landmarks-Only, precompiles shaders before reveal, throttles
+  Sky environment updates while the sun sliders move, gates shadow-map updates to dirty changes,
+  and throttles diagnostic updates while orbiting.
 
   @since 09/12/2026
   @updated 23/12/2026
 -->
 <script lang="ts">
   // ---------- IMPORTS
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import * as THREE from 'three';
   import type { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js';
   import { T, useTask, useThrelte } from '@threlte/core';
@@ -25,6 +26,7 @@
   import { lonLatToXZ, xzToLonLat } from '../geo/projection.ts';
   import type { TerrainSystem } from '../world/terrain.ts';
   import { getSharedCityMaterials } from '../world/materials.ts';
+  import { setPreferredAnisotropy } from '../world/materials/canvasUtils.ts';
   import { startCityWorldLoader, type CityLoaderHandle } from '../world/cityLoader.ts';
   import { CAMERA_PRESETS, LANDMARK_CATALOG, type CameraPreset } from '../landmarks/landmarkRegistry.ts';
   import { resolveEffectiveLayerVisibility } from '../state/cityViewState.ts';
@@ -60,8 +62,8 @@
   }
 
   // ---------- CONSTANTS
-  const SHADOW_HALF = 850;
-  const ISOLATED_SHADOW_HALF = 120;
+  const SHADOW_HALF = 600;
+  const ISOLATED_SHADOW_HALF = 100;
   const DIAGNOSTICS_THROTTLE_MS = 200;
 
   function activeShadowHalf(): number {
@@ -112,6 +114,9 @@
   let lastWireframe = false;
   let lastDiagnosticsUpdate = 0;
   let skyMeshRef: THREE.Object3D | null = null;
+  let skyElevationDeg = $state(29);
+  let skyAzimuthDeg = $state(232);
+  let skyUpdateTimer: ReturnType<typeof setTimeout> | null = null;
 
   let activeTween: TweenState | null = null;
   let loaderHandle: CityLoaderHandle | null = null;
@@ -136,6 +141,17 @@
       }
     }
     return null;
+  }
+
+  async function precompileScene(): Promise<void> {
+    await tick();
+    if (!cameraRef) return;
+    try {
+      await renderer.compileAsync(scene, cameraRef);
+    } catch {
+      // Compilation is best effort; rendering still succeeds without it.
+    }
+    invalidate();
   }
 
   function emitDiagnostics(): void {
@@ -236,6 +252,21 @@
 
   // ---------- REACTIVE EFFECTS
   $effect(() => {
+    const elevation = lightingConfig.sunElevationDeg;
+    const azimuth = lightingConfig.sunAzimuthDeg;
+    if (skyUpdateTimer) clearTimeout(skyUpdateTimer);
+    skyUpdateTimer = setTimeout(() => {
+      skyUpdateTimer = null;
+      skyElevationDeg = elevation;
+      skyAzimuthDeg = azimuth;
+    }, 150);
+    return () => {
+      if (skyUpdateTimer) clearTimeout(skyUpdateTimer);
+      skyUpdateTimer = null;
+    };
+  });
+
+  $effect(() => {
     renderer.shadowMap.autoUpdate = false;
     renderer.toneMappingExposure = 0.78;
     scene.environmentIntensity = viewMode === 'landmarks-only' ? 0.36 : 0.34;
@@ -288,7 +319,7 @@
       cam.top = half;
       cam.bottom = -half;
       cam.updateProjectionMatrix();
-      sunLightRef.shadow.normalBias = isolatedLandmarkId ? 0.08 : 0.5;
+      sunLightRef.shadow.normalBias = isolatedLandmarkId ? 0.03 : 0.12;
       markShadowsDirty();
     }
     invalidate();
@@ -402,6 +433,8 @@
 
   // ---------- LIFECYCLE
   onMount(() => {
+    setPreferredAnisotropy(renderer.capabilities.getMaxAnisotropy());
+
     const api: PortoSceneApi = {
       flyToPreset,
       flyToLandmark,
@@ -430,6 +463,7 @@
         applyPresetImmediate(CAMERA_PRESETS[0]);
         applyLandmarkIsolation(isolatedLandmarkId);
         markShadowsDirty();
+        void precompileScene();
         onReady?.(api);
         invalidate();
       },
@@ -450,6 +484,7 @@
         });
         markShadowsDirty();
         emitDiagnostics();
+        void precompileScene();
         invalidate();
       },
       onLandmarkHmrSwap: () => {
@@ -474,8 +509,8 @@
 <!-- ---------- SCENE GRAPH ---------- -->
 
 <Sky
-  elevation={lightingConfig.sunElevationDeg}
-  azimuth={lightingConfig.sunAzimuthDeg}
+  elevation={skyElevationDeg}
+  azimuth={skyAzimuthDeg}
   turbidity={3.4}
   rayleigh={1.6}
   mieCoefficient={0.003}
@@ -521,8 +556,8 @@
   shadow.camera.right={SHADOW_HALF}
   shadow.camera.top={SHADOW_HALF}
   shadow.camera.bottom={-SHADOW_HALF}
-  shadow.bias={-0.0005}
-  shadow.normalBias={0.5}
+  shadow.bias={-0.0002}
+  shadow.normalBias={0.12}
 />
 
 <T.HemisphereLight
