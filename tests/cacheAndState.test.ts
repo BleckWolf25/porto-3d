@@ -77,7 +77,7 @@ describe('city view state, landmark registry, and cache helpers', () => {
     assert.equal(computeProgressPercent(12, 2, 24), 58);
 
     const filtered = filterLandmarksByQuery(LANDMARK_CATALOG, 'luís');
-    assert.ok(filtered.some((l) => l.id === 'ponte-luis-i'));
+    assert.ok(filtered.some((l) => l.id === 'ponte-dom-luis-i'));
   });
 
   it('maintains unique landmark catalog entries and valid camera presets', () => {

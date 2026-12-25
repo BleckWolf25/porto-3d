@@ -1,7 +1,7 @@
 /**
- * @file camaraAliados.ts
+ * @file camaraMunicipalDoPorto.ts
  *
- * @version 2.0.1
+ * @version 2.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -27,7 +27,7 @@ import { lonLatToXZ } from '../../geo/projection.ts';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { instancedBoxes, placeAtTerrain, StrutBatch, V } from '../helpers.ts';
-import { createCamaraAliadosPalette, type CamaraAliadosPalette } from './camaraAliadosTextures.ts';
+import { createCamaraMunicipalDoPortoPalette, type CamaraMunicipalDoPortoPalette } from './camaraMunicipalDoPortoTextures.ts';
 
 // ---------- TYPES
 
@@ -40,7 +40,7 @@ interface BoxItem {
 
 class PalaceBuilder {
   public readonly root: THREE.Group;
-  public readonly pal: CamaraAliadosPalette;
+  public readonly pal: CamaraMunicipalDoPortoPalette;
   public readonly bodyBoxes: BoxItem[] = [];
   public readonly trimBoxes: BoxItem[] = [];
   public readonly darkBoxes: BoxItem[] = [];
@@ -58,7 +58,7 @@ class PalaceBuilder {
 
   private readonly dummy = new THREE.Object3D();
 
-  constructor(root: THREE.Group, pal: CamaraAliadosPalette) {
+  constructor(root: THREE.Group, pal: CamaraMunicipalDoPortoPalette) {
     this.root = root;
     this.pal = pal;
   }
@@ -1301,9 +1301,9 @@ function buildAliadosEsplanadeAndMonuments(
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildCamaraAliados(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
+export function buildCamaraMunicipalDoPorto(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
   const g = placeAtTerrain(-8.61086, 41.15000, terrain, -0.05);
-  g.name = 'camara-municipal-aliados';
+  g.name = 'camara-municipal-do-porto';
 
   const minLocalCornerY = Math.min(
     localTerrainDeltaY(g, terrain, -HALF_W_SOUTH, Z_SOUTH),
@@ -1313,7 +1313,7 @@ export function buildCamaraAliados(terrain: TerrainSystem, m: CityMaterials): TH
   );
   const plinthBotY = Math.min(-2.8, minLocalCornerY - 1.4);
 
-  const pal = createCamaraAliadosPalette(m);
+  const pal = createCamaraMunicipalDoPortoPalette(m);
   const b = new PalaceBuilder(g, pal);
 
   buildMainTrapezoidStructure(b, plinthBotY);

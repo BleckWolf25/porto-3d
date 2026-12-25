@@ -1,7 +1,7 @@
 /**
- * @file ponteDluisTextures.ts
+ * @file ponteDomLuisITextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -20,7 +20,7 @@ import type { CityMaterials } from '../../world/materials.ts';
 
 // ---------- TYPES
 
-export interface PonteDluisPalette {
+export interface PonteDomLuisIPalette {
   warmLimestone: THREE.MeshStandardMaterial;
   bridgeSteelBlue: THREE.MeshStandardMaterial;
   asphalt: THREE.MeshStandardMaterial;
@@ -28,7 +28,7 @@ export interface PonteDluisPalette {
 
 // ---------- PUBLIC API / EXPORTS
 
-export function createPonteDluisPalette(m: CityMaterials): PonteDluisPalette {
+export function createPonteDomLuisIPalette(m: CityMaterials): PonteDomLuisIPalette {
   return {
     warmLimestone: m.warmLimestone,
     bridgeSteelBlue: m.bridgeSteelBlue,

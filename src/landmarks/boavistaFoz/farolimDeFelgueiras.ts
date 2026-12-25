@@ -1,7 +1,7 @@
 /**
  * @file farolimDeFelgueiras.ts
  *
- * @version 2.0.1
+ * @version 2.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -653,7 +653,7 @@ function buildWhiteOgeeAnnex(g: THREE.Group, pal: FarolimDeFelgueirasPalette): v
 // ---------- PUBLIC API / EXPORTS
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function buildFarolimFelgueiras(_m: CityMaterials): THREE.Group {
+export function buildFarolimDeFelgueiras(_m: CityMaterials): THREE.Group {
   const farolPos = lonLatToXZ(FAROL_LON, FAROL_LAT);
   const farolim = new THREE.Group();
   farolim.name = 'farolim-de-felgueiras';

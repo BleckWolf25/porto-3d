@@ -1,7 +1,7 @@
 /**
  * @file exclusionsData.ts
  *
- * @version 0.4.0
+ * @version 0.4.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,7 +11,7 @@
  * Composes the per-landmark data modules in ./data (original ordering preserved) and re-exports shared types and camera presets.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import { CAMERA_PRESETS } from './cameraPresets.ts';
@@ -20,17 +20,17 @@ import { casaDaMusicaCatalog, casaDaMusicaExclusions } from './data/boavistaFoz/
 import { casteloDoQueijoCatalog, casteloDoQueijoExclusions } from './data/boavistaFoz/casteloDoQueijo.ts';
 import { estadioDoDragaoCatalog, estadioDoDragaoExclusions } from './data/boavistaFoz/estadioDoDragao.ts';
 import { farolimDeFelgueirasCatalog, farolimDeFelgueirasExclusions } from './data/boavistaFoz/farolimDeFelgueiras.ts';
-import { forteDaFozCatalog, forteDaFozExclusions } from './data/boavistaFoz/forteDaFoz.ts';
+import { forteDeSaoJoaoBaptistaCatalog, forteDeSaoJoaoBaptistaExclusions } from './data/boavistaFoz/forteDeSaoJoaoBaptista.ts';
 import { pavilhaoRosaMotaCatalog, pavilhaoRosaMotaExclusions } from './data/boavistaFoz/pavilhaoRosaMota.ts';
 import { rotundaDaBoavistaCatalog, rotundaDaBoavistaExclusions } from './data/boavistaFoz/rotundaDaBoavista.ts';
 import { ponteDaArrabidaCatalog, ponteDaArrabidaExclusions } from './data/bridges/ponteDaArrabida.ts';
 import { ponteDeSaoJoaoCatalog, ponteDeSaoJoaoExclusions } from './data/bridges/ponteDeSaoJoao.ts';
-import { ponteDluisCatalog, ponteDluisExclusions } from './data/bridges/ponteDluis.ts';
+import { ponteDomLuisICatalog, ponteDomLuisIExclusions } from './data/bridges/ponteDomLuisI.ts';
 import { ponteDoFreixoCatalog, ponteDoFreixoExclusions } from './data/bridges/ponteDoFreixo.ts';
 import { ponteDoInfanteCatalog, ponteDoInfanteExclusions } from './data/bridges/ponteDoInfante.ts';
 import { ponteMariaPiaCatalog, ponteMariaPiaExclusions } from './data/bridges/ponteMariaPia.ts';
 import { alfandegaNovaCatalog, alfandegaNovaExclusions } from './data/center/alfandegaNova.ts';
-import { camaraAliadosCatalog, camaraAliadosExclusions } from './data/center/camaraAliados.ts';
+import { camaraMunicipalDoPortoCatalog, camaraMunicipalDoPortoExclusions } from './data/center/camaraMunicipalDoPorto.ts';
 import { capelaDasAlmasCatalog, capelaDasAlmasExclusions } from './data/center/capelaDasAlmas.ts';
 import { estacaoSaoBentoCatalog, estacaoSaoBentoExclusions } from './data/center/estacaoSaoBento.ts';
 import { hospitalSantoAntonioCatalog, hospitalSantoAntonioExclusions } from './data/center/hospitalSantoAntonio.ts';
@@ -57,7 +57,7 @@ export const LANDMARK_EXCLUSIONS: LandmarkExclusion[] = [
   ...seCatedralExclusions,
   ...pacoEpiscopalExclusions,
   ...estacaoSaoBentoExclusions,
-  ...camaraAliadosExclusions,
+  ...camaraMunicipalDoPortoExclusions,
   ...palacioDaBolsaExclusions,
   ...igrejaDeSaoFranciscoExclusions,
   ...alfandegaNovaExclusions,
@@ -72,12 +72,12 @@ export const LANDMARK_EXCLUSIONS: LandmarkExclusion[] = [
   ...pavilhaoRosaMotaExclusions,
   ...estadioDoDragaoExclusions,
   ...casteloDoQueijoExclusions,
-  ...forteDaFozExclusions,
+  ...forteDeSaoJoaoBaptistaExclusions,
   ...farolimDeFelgueirasExclusions,
   ...serraDoPilarExclusions,
   ...portWineLodgesExclusions,
   ...telefericoDeGaiaExclusions,
-  ...ponteDluisExclusions,
+  ...ponteDomLuisIExclusions,
   ...ponteDaArrabidaExclusions,
   ...ponteDoInfanteExclusions,
   ...ponteMariaPiaExclusions,
@@ -86,7 +86,7 @@ export const LANDMARK_EXCLUSIONS: LandmarkExclusion[] = [
 ];
 
 export const LANDMARK_CATALOG: LandmarkCatalogEntry[] = [
-  ponteDluisCatalog,
+  ponteDomLuisICatalog,
   ponteDaArrabidaCatalog,
   ponteDoInfanteCatalog,
   ponteMariaPiaCatalog,
@@ -96,7 +96,7 @@ export const LANDMARK_CATALOG: LandmarkCatalogEntry[] = [
   seCatedralCatalog,
   pacoEpiscopalCatalog,
   estacaoSaoBentoCatalog,
-  camaraAliadosCatalog,
+  camaraMunicipalDoPortoCatalog,
   palacioDaBolsaCatalog,
   igrejaDeSaoFranciscoCatalog,
   alfandegaNovaCatalog,
@@ -110,7 +110,7 @@ export const LANDMARK_CATALOG: LandmarkCatalogEntry[] = [
   rotundaDaBoavistaCatalog,
   pavilhaoRosaMotaCatalog,
   casteloDoQueijoCatalog,
-  forteDaFozCatalog,
+  forteDeSaoJoaoBaptistaCatalog,
   farolimDeFelgueirasCatalog,
   estadioDoDragaoCatalog,
   serraDoPilarCatalog,

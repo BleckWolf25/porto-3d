@@ -1,7 +1,7 @@
 /**
  * @file alfandegaNova.ts
  *
- * @version 2.1.1
+ * @version 2.1.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -27,7 +27,7 @@ import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { instancedBoxes, placeAtTerrain, StrutBatch, V } from '../helpers.ts';
-import { createAlfandegaPalette, type AlfandegaPalette } from './alfandegaTextures.ts';
+import { createAlfandegaNovaPalette, type AlfandegaNovaPalette } from './alfandegaNovaTextures.ts';
 
 // ---------- TYPES
 
@@ -47,7 +47,7 @@ interface RoofQuad {
 
 class AlfandegaBuilder {
   public readonly root: THREE.Group;
-  public readonly pal: AlfandegaPalette;
+  public readonly pal: AlfandegaNovaPalette;
 
   public readonly trimBoxes: BoxItem[] = [];
   public readonly plasterBoxes: BoxItem[] = [];
@@ -64,7 +64,7 @@ class AlfandegaBuilder {
 
   private readonly dummy = new THREE.Object3D();
 
-  constructor(root: THREE.Group, pal: AlfandegaPalette) {
+  constructor(root: THREE.Group, pal: AlfandegaNovaPalette) {
     this.root = root;
     this.pal = pal;
   }
@@ -1064,7 +1064,7 @@ function buildCourtyardsAndPlinthApron(b: AlfandegaBuilder, plinthBotY: number):
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildAlfandega(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
+export function buildAlfandegaNova(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
   // Aligned parallel to Douro quay (ribeiraQuayCoords) & Rua Nova da Alfândega at Património Cultural centroid
   const g = placeAtTerrain(-8.62162, 41.14308, terrain, -0.58);
   g.name = 'alfandega-nova';
@@ -1079,7 +1079,7 @@ export function buildAlfandega(terrain: TerrainSystem, m: CityMaterials): THREE.
   );
   const plinthBotY = Math.min(-3.0, minLocalDeltaY - 1.4);
 
-  const pal = createAlfandegaPalette(m);
+  const pal = createAlfandegaNovaPalette(m);
   const b = new AlfandegaBuilder(g, pal);
 
   buildCourtyardsAndPlinthApron(b, plinthBotY);

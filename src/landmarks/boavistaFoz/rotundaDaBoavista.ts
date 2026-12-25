@@ -1,7 +1,7 @@
 /**
  * @file rotundaDaBoavista.ts
  *
- * @version 2.0.1
+ * @version 2.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -572,7 +572,7 @@ function buildGardenAndTrees(g: THREE.Group, pal: RotundaDaBoavistaPalette): voi
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildRotundaBoavista(terrain: TerrainSystem, _m: CityMaterials): THREE.Group {
+export function buildRotundaDaBoavista(terrain: TerrainSystem, _m: CityMaterials): THREE.Group {
   const g = placeAtTerrain(-8.62910, 41.15795, terrain, 0);
   g.name = 'rotunda-da-boavista';
 

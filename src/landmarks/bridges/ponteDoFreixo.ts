@@ -1,7 +1,7 @@
 /**
  * @file ponteDoFreixo.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -22,7 +22,7 @@ import { createSpanFrame, addMasonryBox, buildVariableBoxGirderGeometry, buildCa
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildPonteFreixo(m: CityMaterials): THREE.Group {
+export function buildPonteDoFreixo(m: CityMaterials): THREE.Group {
   const pal = createPonteDoFreixoPalette(m);
 
   const group = createSpanFrame([-8.5812, 41.1434], [-8.5805, 41.1400]);

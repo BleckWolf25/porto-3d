@@ -1,7 +1,7 @@
 /**
  * @file ponteDeSaoJoao.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -22,7 +22,7 @@ import { createSpanFrame, addMasonryBox, buildTaperedWallGeometry, buildVariable
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildPonteSaoJoao(m: CityMaterials): THREE.Group {
+export function buildPonteDeSaoJoao(m: CityMaterials): THREE.Group {
   const pal = createPonteDeSaoJoaoPalette(m);
 
   const group = createSpanFrame([-8.5956, 41.1408], [-8.5948, 41.1370]);

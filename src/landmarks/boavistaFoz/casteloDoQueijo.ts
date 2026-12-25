@@ -1,7 +1,7 @@
 /**
  * @file casteloDoQueijo.ts
  *
- * @version 3.0.2
+ * @version 3.0.3
  * @author BleckWolf25
  * @license MIT
  *
@@ -769,7 +769,7 @@ function buildContinuousInnerCourtyardBlock(g: THREE.Group, pal: CasteloDoQueijo
 // ---------- PUBLIC API / EXPORTS
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function buildCasteloQueijo(terrain: TerrainSystem, _m: CityMaterials): THREE.Group {
+export function buildCasteloDoQueijo(terrain: TerrainSystem, _m: CityMaterials): THREE.Group {
   const g = placeAtTerrain(-8.68990, 41.16840, terrain, -0.502);
   g.name = 'castelo-do-queijo';
 

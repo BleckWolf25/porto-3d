@@ -1,7 +1,7 @@
 /**
  * @file pavilhaoRosaMota.ts
  *
- * @version 2.0.1
+ * @version 2.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -295,7 +295,7 @@ function buildRibbedDomeBlistersAndOculus(g: THREE.Group, pal: PavilhaoRosaMotaP
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildRosaMota(terrain: TerrainSystem, _m: CityMaterials): THREE.Group {
+export function buildPavilhaoRosaMota(terrain: TerrainSystem, _m: CityMaterials): THREE.Group {
   const g = placeAtTerrain(-8.62590, 41.14790, terrain, 0);
   g.name = 'pavilhao-rosa-mota';
 

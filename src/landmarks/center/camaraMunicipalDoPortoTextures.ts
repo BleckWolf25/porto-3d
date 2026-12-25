@@ -1,7 +1,7 @@
 /**
- * @file camaraAliadosTextures.ts
+ * @file camaraMunicipalDoPortoTextures.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -20,7 +20,7 @@ import type { CityMaterials } from '../../world/materials.ts';
 
 // ---------- TYPES
 
-export interface CamaraAliadosPalette {
+export interface CamaraMunicipalDoPortoPalette {
   graniteBody: THREE.MeshStandardMaterial;
   graniteTrim: THREE.MeshStandardMaterial;
   graniteDark: THREE.MeshStandardMaterial;
@@ -42,7 +42,7 @@ export interface CamaraAliadosPalette {
 
 // ---------- PUBLIC API / EXPORTS
 
-export function createCamaraAliadosPalette(m: CityMaterials): CamaraAliadosPalette {
+export function createCamaraMunicipalDoPortoPalette(m: CityMaterials): CamaraMunicipalDoPortoPalette {
   const graniteBody = m.clerigosGranite.clone();
   graniteBody.color.set('#ccc4b6');
   graniteBody.roughness = 0.85;

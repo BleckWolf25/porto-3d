@@ -1,7 +1,7 @@
 /**
- * @file forteDaFoz.ts
+ * @file forteDeSaoJoaoBaptista.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -14,15 +14,15 @@
  * inspection camera framing the guarita, flagpoles, barracks, and octagonal church dome.
  *
  * @since 09/12/2026
- * @updated 24/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import type { LandmarkCatalogEntry, LandmarkExclusion } from '../../types.ts';
 
 // ---------- CONSTANTS
-export const forteDaFozExclusions: LandmarkExclusion[] = [
+export const forteDeSaoJoaoBaptistaExclusions: LandmarkExclusion[] = [
   {
-    id: 'forte-foz',
+    id: 'forte-de-sao-joao-baptista',
     lon: -8.67444,
     lat: 41.14889,
     halfW: 62,
@@ -40,13 +40,13 @@ export const forteDaFozExclusions: LandmarkExclusion[] = [
   },
 ];
 
-export const forteDaFozCatalog: LandmarkCatalogEntry = {
-  id: 'forte-da-foz',
+export const forteDeSaoJoaoBaptistaCatalog: LandmarkCatalogEntry = {
+  id: 'forte-de-sao-joao-baptista',
   name: 'Forte de São João Baptista',
   zone: 'Boavista & Foz',
   lon: -8.67444,
   lat: 41.14889,
   targetYOffset: 10,
   inspectOffset: [-92, 54, 86],
-  meshNames: ['forte-da-foz'],
+  meshNames: ['forte-de-sao-joao-baptista'],
 };

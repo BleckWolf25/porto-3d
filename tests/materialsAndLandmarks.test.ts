@@ -21,12 +21,12 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import * as THREE from 'three';
-import { buildBoavistaFozEastLandmarks } from '../src/landmarks/boavistaFozEast.ts';
+import { buildBoavistaFozLandmarks } from '../src/landmarks/boavistaFoz.ts';
 import { buildDouroBridges } from '../src/landmarks/bridges.ts';
 import { buildGaiaLandmarks } from '../src/landmarks/gaia.ts';
 import { LANDMARK_PALETTES } from '../src/landmarks/landmarkPalettes.ts';
 import { LANDMARK_CATALOG } from '../src/landmarks/landmarkRegistry.ts';
-import { buildPortoCenterLandmarks } from '../src/landmarks/portoCenter.ts';
+import { buildCenterLandmarks } from '../src/landmarks/center.ts';
 import { createCityMaterials, getSharedCityMaterials } from '../src/world/materials.ts';
 import { createDouroRiverGroup } from '../src/world/river.ts';
 import { TerrainSystem } from '../src/world/terrain.ts';
@@ -174,8 +174,8 @@ describe('materials and hand-made landmarks integrity', () => {
     const root = new THREE.Group();
     root.add(
       buildDouroBridges(m),
-      buildPortoCenterLandmarks(terrain, m),
-      buildBoavistaFozEastLandmarks(terrain, m),
+      buildCenterLandmarks(terrain, m),
+      buildBoavistaFozLandmarks(terrain, m),
       buildGaiaLandmarks(terrain, m)
     );
     const river = createDouroRiverGroup(m);

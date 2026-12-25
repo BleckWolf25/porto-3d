@@ -1,7 +1,7 @@
 /**
  * @file ponteDaArrabida.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -22,7 +22,7 @@ import { createSpanFrame, addMasonryBox, buildCurvedArchRibGeometry } from './br
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildPonteArrabida(m: CityMaterials): THREE.Group {
+export function buildPonteDaArrabida(m: CityMaterials): THREE.Group {
   const pal = createPonteDaArrabidaPalette(m);
 
   const group = createSpanFrame([-8.6398, 41.1496], [-8.6408, 41.1455]);

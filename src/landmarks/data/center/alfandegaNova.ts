@@ -1,18 +1,18 @@
 /**
  * @file alfandegaNova.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
- * @summary Exclusion footprints and catalog entry for Alfândega do Porto.
+ * @summary Exclusion footprints and catalog entry for Alfândega Nova do Porto.
  *
  * @description
- * Spatial exclusion data and the inspectable catalog entry for Alfândega do Porto, aligned
+ * Spatial exclusion data and the inspectable catalog entry for Alfândega Nova do Porto, aligned
  * with the real riverside quay axis (rotY = -0.58) and true 184 m × 52 m footprint.
  *
  * @since 09/12/2026
- * @updated 11/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import type { LandmarkCatalogEntry, LandmarkExclusion } from '../../types.ts';
@@ -20,7 +20,7 @@ import type { LandmarkCatalogEntry, LandmarkExclusion } from '../../types.ts';
 // ---------- CONSTANTS
 export const alfandegaNovaExclusions: LandmarkExclusion[] = [
   {
-    id: 'alfandega',
+    id: 'alfandega-nova',
     lon: -8.62162,
     lat: 41.14308,
     halfW: 94,
@@ -32,7 +32,7 @@ export const alfandegaNovaExclusions: LandmarkExclusion[] = [
 
 export const alfandegaNovaCatalog: LandmarkCatalogEntry = {
   id: 'alfandega-nova',
-  name: 'Alfândega do Porto',
+  name: 'Alfândega Nova do Porto',
   zone: 'Historic Center',
   lon: -8.62162,
   lat: 41.14308,

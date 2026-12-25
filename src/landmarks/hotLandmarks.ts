@@ -1,7 +1,7 @@
 /**
  * @file hotLandmarks.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,8 +13,8 @@ import type { CityMaterials } from '../world/materials.ts';
 import type { TerrainSystem } from '../world/terrain.ts';
 import { disposeObject3D } from '../world/dispose.ts';
 import { buildDouroBridges } from './bridges.ts';
-import { buildPortoCenterLandmarks } from './portoCenter.ts';
-import { buildBoavistaFozEastLandmarks } from './boavistaFozEast.ts';
+import { buildCenterLandmarks } from './center.ts';
+import { buildBoavistaFozLandmarks } from './boavistaFoz.ts';
 import { buildGaiaLandmarks } from './gaia.ts';
 
 // ---------- TYPES
@@ -54,8 +54,8 @@ export function createHotLandmarksGroup(
   group.name = 'layer-landmarks';
   group.add(
     buildDouroBridges(materials),
-    buildPortoCenterLandmarks(terrain, materials),
-    buildBoavistaFozEastLandmarks(terrain, materials),
+    buildCenterLandmarks(terrain, materials),
+    buildBoavistaFozLandmarks(terrain, materials),
     buildGaiaLandmarks(terrain, materials)
   );
   binding = { group, terrain, materials, onSwapped };
@@ -74,16 +74,16 @@ if (import.meta.hot) {
       replaceDistrict('douro-bridges', mod.buildDouroBridges(binding.materials));
     }
   });
-  import.meta.hot.accept('./portoCenter.ts', (mod) => {
+  import.meta.hot.accept('./center.ts', (mod) => {
     if (mod && binding) {
-      replaceDistrict('porto-center-landmarks', mod.buildPortoCenterLandmarks(binding.terrain, binding.materials));
+      replaceDistrict('center-landmarks', mod.buildCenterLandmarks(binding.terrain, binding.materials));
     }
   });
-  import.meta.hot.accept('./boavistaFozEast.ts', (mod) => {
+  import.meta.hot.accept('./boavistaFoz.ts', (mod) => {
     if (mod && binding) {
       replaceDistrict(
-        'boavista-foz-east-landmarks',
-        mod.buildBoavistaFozEastLandmarks(binding.terrain, binding.materials)
+        'boavista-foz-landmarks',
+        mod.buildBoavistaFozLandmarks(binding.terrain, binding.materials)
       );
     }
   });

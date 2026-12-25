@@ -1,7 +1,7 @@
 /**
  * @file casaDaMusica.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -22,7 +22,7 @@ import { convexSolid, doubleSided, insetPanel, instancedBoxes, mullionGrid, plac
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildCasaDaMusicaDetailed(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
+export function buildCasaDaMusica(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
   const pal = createCasaDaMusicaPalette(m);
 
   const g = placeAtTerrain(-8.6307, 41.1589, terrain, -0.35);

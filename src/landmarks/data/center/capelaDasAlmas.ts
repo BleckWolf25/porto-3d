@@ -1,7 +1,7 @@
 /**
  * @file capelaDasAlmas.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -9,10 +9,10 @@
  *
  * @description
  * Spatial exclusion data (aligned to Rua de Santa Catarina / Rua de Fernandes Tomás) and the
- * inspectable catalog entry for Capela das Almas.
+ * inspectable catalog entry for Capela das Almas, officially Capela de Santa Catarina.
  *
  * @since 09/12/2026
- * @updated 12/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import type { LandmarkCatalogEntry, LandmarkExclusion } from '../../types.ts';

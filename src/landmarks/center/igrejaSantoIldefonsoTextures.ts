@@ -1,7 +1,7 @@
 /**
- * @file santoIldefonsoTextures.ts
+ * @file igrejaSantoIldefonsoTextures.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -23,7 +23,7 @@ import { createCanvasTexture, makeCanvas, mulberry32 } from '../../world/materia
 
 // ---------- TYPES
 
-export interface SantoIldefonsoPalette {
+export interface IgrejaSantoIldefonsoPalette {
   graniteWall: THREE.MeshStandardMaterial;
   graniteTrim: THREE.MeshStandardMaterial;
   graniteDark: THREE.MeshStandardMaterial;
@@ -766,7 +766,7 @@ function makeSideWindowTexture(): THREE.CanvasTexture {
 
 // ---------- PUBLIC API / EXPORTS
 
-export function createSantoIldefonsoPalette(): SantoIldefonsoPalette {
+export function createIgrejaSantoIldefonsoPalette(): IgrejaSantoIldefonsoPalette {
   const gWall = makeGraniteMaps('#9d9589', 11, true);
   const gTrim = makeGraniteMaps('#888074', 22, true);
   const gSteps = makeGraniteMaps('#918b82', 33, false);

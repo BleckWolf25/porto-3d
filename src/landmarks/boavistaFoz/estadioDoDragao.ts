@@ -1,7 +1,7 @@
 /**
  * @file estadioDoDragao.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -22,7 +22,7 @@ import { doubleSided, instancedBoxes, loftRing, placeAtTerrain, ringXZ, StrutBat
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildEstadioDragaoDetailed(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
+export function buildEstadioDoDragao(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
   const pal = createEstadioDoDragaoPalette(m);
 
   const g = placeAtTerrain(-8.5839, 41.1618, terrain, 0.14);

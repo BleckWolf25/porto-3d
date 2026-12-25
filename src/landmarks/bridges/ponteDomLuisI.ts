@@ -1,7 +1,7 @@
 /**
- * @file ponteDluis.ts
+ * @file ponteDomLuisI.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -16,17 +16,17 @@
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
-import { createPonteDluisPalette } from './ponteDluisTextures.ts';
+import { createPonteDomLuisIPalette } from './ponteDomLuisITextures.ts';
 import { StrutBatch } from '../helpers.ts';
 import { createSpanFrame, addLatticeColumnLegs, addOpenPortalPylon, addMasonryBox } from './bridgeHelpers.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildPonteLuisI(m: CityMaterials): THREE.Group {
-  const pal = createPonteDluisPalette(m);
+export function buildPonteDomLuisI(m: CityMaterials): THREE.Group {
+  const pal = createPonteDomLuisIPalette(m);
 
   const group = createSpanFrame([-8.6096, 41.1407], [-8.6091, 41.1389]);
-  group.name = 'ponte-luis-i';
+  group.name = 'ponte-dom-luis-i';
 
   const iron = pal.bridgeSteelBlue;
   const graniteStone = pal.warmLimestone.clone();

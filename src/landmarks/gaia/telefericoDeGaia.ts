@@ -1,7 +1,7 @@
 /**
  * @file telefericoDeGaia.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -1299,7 +1299,7 @@ function buildCabinTemplate(p: TelefericoDeGaiaPalette): THREE.Group {
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildTelefericoGaia(terrain: TerrainSystem, materials: CityMaterials): THREE.Group {
+export function buildTelefericoDeGaia(terrain: TerrainSystem, materials: CityMaterials): THREE.Group {
   void materials;
   const p = createTelefericoDeGaiaPalette();
   const root = new THREE.Group();

@@ -1,7 +1,7 @@
 /**
  * @file estacaoSaoBento.ts
  *
- * @version 2.0.1
+ * @version 2.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -1435,7 +1435,7 @@ function buildPlatformsTracksAndTunnelPortal(b: StationBuilder, plinthBotY: numb
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildSaoBento(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
+export function buildEstacaoSaoBento(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
   const g = placeAtTerrain(-8.61015, 41.14560, terrain, 0.16);
   g.name = 'estacao-sao-bento';
 

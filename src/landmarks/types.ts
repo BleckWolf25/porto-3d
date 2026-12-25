@@ -1,7 +1,7 @@
 /**
  * @file types.ts
  *
- * @version 0.4.0
+ * @version 0.4.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,15 +11,14 @@
  * Type definitions consumed by the per-landmark data modules in ./data and by the registry.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- TYPES
 export type LandmarkZone =
   | 'Bridges'
   | 'Historic Center'
   | 'Boavista & Foz'
-  | 'Vila Nova de Gaia'
-  | 'East Porto';
+  | 'Vila Nova de Gaia';
 
 export interface LandmarkExclusion {
   id: string;

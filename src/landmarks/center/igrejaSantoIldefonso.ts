@@ -1,7 +1,7 @@
 /**
  * @file igrejaSantoIldefonso.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -17,7 +17,7 @@
  * crimson-red nave, narrower chancel (capela-mor), and flanking red-plaster parish annexes.
  *
  * @since 09/12/2026
- * @updated 23/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -25,9 +25,9 @@ import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { instancedBoxes, placeAtTerrain, StrutBatch, V } from '../helpers.ts';
 import {
-  createSantoIldefonsoPalette,
-  type SantoIldefonsoPalette,
-} from './santoIldefonsoTextures.ts';
+  createIgrejaSantoIldefonsoPalette,
+  type IgrejaSantoIldefonsoPalette,
+} from './igrejaSantoIldefonsoTextures.ts';
 
 // ---------- CONSTANTS
 
@@ -71,7 +71,7 @@ type RoofTri = [[number, number, number], [number, number, number], [number, num
 
 class ChurchBuilder {
   public readonly root: THREE.Group;
-  public readonly pal: SantoIldefonsoPalette;
+  public readonly pal: IgrejaSantoIldefonsoPalette;
   public readonly graniteWallBoxes: BoxItem[] = [];
   public readonly graniteTrimBoxes: BoxItem[] = [];
   public readonly graniteDarkBoxes: BoxItem[] = [];
@@ -81,7 +81,7 @@ class ChurchBuilder {
   public readonly ridgeBoxes: BoxItem[] = [];
   public readonly ironStruts = new StrutBatch();
 
-  constructor(root: THREE.Group, pal: SantoIldefonsoPalette) {
+  constructor(root: THREE.Group, pal: IgrejaSantoIldefonsoPalette) {
     this.root = root;
     this.pal = pal;
   }
@@ -1437,7 +1437,7 @@ export function buildIgrejaSantoIldefonso(
   );
   const plinthBotY = Math.min(-2.8, minLocalDeltaY - 1.2);
 
-  const pal = createSantoIldefonsoPalette();
+  const pal = createIgrejaSantoIldefonsoPalette();
   const b = new ChurchBuilder(g, pal);
 
   buildPlinthAndStaircase(b, plinthBotY);

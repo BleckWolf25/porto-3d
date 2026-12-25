@@ -1,7 +1,7 @@
 /**
  * @file estadioDoDragao.ts
  *
- * @version 0.4.0
+ * @version 0.4.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,7 +11,7 @@
  * Spatial exclusion data and the inspectable catalog entry for Estádio do Dragão.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import type { LandmarkCatalogEntry, LandmarkExclusion } from '../../types.ts';
@@ -33,7 +33,7 @@ export const estadioDoDragaoExclusions: LandmarkExclusion[] = [
 export const estadioDoDragaoCatalog: LandmarkCatalogEntry = {
   id: 'estadio-do-dragao',
   name: 'Estádio do Dragão',
-  zone: 'East Porto',
+  zone: 'Boavista & Foz',
   lon: -8.5839,
   lat: 41.1618,
   targetYOffset: 22,

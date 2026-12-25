@@ -1,7 +1,7 @@
 /**
  * @file bridges.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,17 +11,17 @@
  * Composes every per-bridge builder in ./bridges into the single douro-bridges group.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../world/materials.ts';
-import { buildPonteArrabida } from './bridges/ponteDaArrabida.ts';
-import { buildPonteFreixo } from './bridges/ponteDoFreixo.ts';
-import { buildPonteInfante } from './bridges/ponteDoInfante.ts';
-import { buildPonteLuisI } from './bridges/ponteDluis.ts';
+import { buildPonteDaArrabida } from './bridges/ponteDaArrabida.ts';
+import { buildPonteDoFreixo } from './bridges/ponteDoFreixo.ts';
+import { buildPonteDoInfante } from './bridges/ponteDoInfante.ts';
+import { buildPonteDomLuisI } from './bridges/ponteDomLuisI.ts';
 import { buildPonteMariaPia } from './bridges/ponteMariaPia.ts';
-import { buildPonteSaoJoao } from './bridges/ponteDeSaoJoao.ts';
+import { buildPonteDeSaoJoao } from './bridges/ponteDeSaoJoao.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
@@ -29,12 +29,12 @@ export function buildDouroBridges(materials: CityMaterials): THREE.Group {
   const group = new THREE.Group();
   group.name = 'douro-bridges';
   group.add(
-    buildPonteLuisI(materials),
-    buildPonteArrabida(materials),
-    buildPonteInfante(materials),
+    buildPonteDomLuisI(materials),
+    buildPonteDaArrabida(materials),
+    buildPonteDoInfante(materials),
     buildPonteMariaPia(materials),
-    buildPonteSaoJoao(materials),
-    buildPonteFreixo(materials)
+    buildPonteDeSaoJoao(materials),
+    buildPonteDoFreixo(materials)
   );
   return group;
 }

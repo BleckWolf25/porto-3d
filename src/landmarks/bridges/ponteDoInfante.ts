@@ -1,7 +1,7 @@
 /**
  * @file ponteDoInfante.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -22,7 +22,7 @@ import { createSpanFrame, addMasonryBox, buildCurvedArchRibGeometry, buildTapere
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildPonteInfante(m: CityMaterials): THREE.Group {
+export function buildPonteDoInfante(m: CityMaterials): THREE.Group {
   const pal = createPonteDoInfantePalette(m);
 
   const group = createSpanFrame([-8.6019, 41.1422], [-8.6014, 41.1399]);

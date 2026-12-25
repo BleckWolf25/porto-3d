@@ -1,7 +1,7 @@
 /**
- * @file alfandegaTextures.ts
+ * @file alfandegaNovaTextures.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -22,7 +22,7 @@ import type { CityMaterials } from '../../world/materials.ts';
 
 // ---------- TYPES
 
-export interface AlfandegaPalette {
+export interface AlfandegaNovaPalette {
   graniteGround: THREE.MeshStandardMaterial;
   graniteUpper: THREE.MeshStandardMaterial;
   graniteTrim: THREE.MeshStandardMaterial;
@@ -305,7 +305,7 @@ function makeCoatOfArmsTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-export function createAlfandegaPalette(m: CityMaterials): AlfandegaPalette {
+export function createAlfandegaNovaPalette(m: CityMaterials): AlfandegaNovaPalette {
   const gGround = makeGraniteMaps(true);
   const gUpper = makeGraniteMaps(false);
   const roof = makeTerracottaMaps();

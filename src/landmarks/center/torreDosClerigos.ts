@@ -1,7 +1,7 @@
 /**
  * @file torreDosClerigos.ts
  *
- * @version 2.0.1
+ * @version 2.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -1104,7 +1104,7 @@ function buildEastFacadeAndStairs(b: ComplexBuilder): void {
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildClerigos(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
+export function buildTorreDosClerigos(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
   const g = placeAtTerrain(-8.61460, 41.14575, terrain, 0.14);
   g.name = 'torre-dos-clerigos';
 

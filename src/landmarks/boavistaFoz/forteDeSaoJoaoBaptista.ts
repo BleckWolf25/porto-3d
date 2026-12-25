@@ -1,7 +1,7 @@
 /**
- * @file forteDaFoz.ts
+ * @file forteDeSaoJoaoBaptista.ts
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -23,7 +23,7 @@
  * waving Portuguese flag, key courtyard trees, and the 18 preserved Passeio Alegre palm trees.
  *
  * @since 09/12/2026
- * @updated 24/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -31,7 +31,7 @@ import { lonLatToXZ } from '../../geo/projection.ts';
 import type { CityMaterials } from '../../world/materials.ts';
 import type { TerrainSystem } from '../../world/terrain.ts';
 import { placeAtTerrain, StrutBatch } from '../helpers.ts';
-import { createForteDaFozPalette, type ForteDaFozPalette } from './forteDaFozTextures.ts';
+import { createForteDeSaoJoaoBaptistaPalette, type ForteDeSaoJoaoBaptistaPalette } from './forteDeSaoJoaoBaptistaTextures.ts';
 
 // ---------- CONSTANTS
 
@@ -442,7 +442,7 @@ function addFramedWindow(
   w: number,
   h: number,
   rotY: number,
-  pal: ForteDaFozPalette,
+  pal: ForteDeSaoJoaoBaptistaPalette,
   isRedDoor = false,
   withBalcony = false
 ): void {
@@ -505,7 +505,7 @@ function addFramedWindow(
 
 // ---------- SECTION BUILDERS
 
-function buildOuterFalsaBragaAndMoat(g: THREE.Group, pal: ForteDaFozPalette): void {
+function buildOuterFalsaBragaAndMoat(g: THREE.Group, pal: ForteDeSaoJoaoBaptistaPalette): void {
   const outerBot = offsetOutwardCW(OUTER_WALL, 0.95);
   const outerIn = offsetOutwardCW(OUTER_WALL, -1.7);
 
@@ -682,7 +682,7 @@ function buildOuterFalsaBragaAndMoat(g: THREE.Group, pal: ForteDaFozPalette): vo
   buildOudinotGatehouse(g, pal);
 }
 
-function buildOudinotGatehouse(g: THREE.Group, pal: ForteDaFozPalette): void {
+function buildOudinotGatehouse(g: THREE.Group, pal: ForteDeSaoJoaoBaptistaPalette): void {
   const gate = new THREE.Group();
   gate.position.set(46.2, Y_EAST_PLAZA, 11.0);
 
@@ -716,7 +716,7 @@ function buildOudinotGatehouse(g: THREE.Group, pal: ForteDaFozPalette): void {
   g.add(gate);
 }
 
-function buildInnerBastionedCitadel(g: THREE.Group, pal: ForteDaFozPalette): void {
+function buildInnerBastionedCitadel(g: THREE.Group, pal: ForteDeSaoJoaoBaptistaPalette): void {
   const innerBot = offsetOutwardCW(INNER_TOP, 1.35);
 
   // Monumental battered Atlantic-grey granite citadel walls
@@ -905,7 +905,7 @@ function buildInnerBastionedCitadel(g: THREE.Group, pal: ForteDaFozPalette): voi
 
 function buildGuarita(
   g: THREE.Group,
-  pal: ForteDaFozPalette,
+  pal: ForteDeSaoJoaoBaptistaPalette,
   x: number,
   y: number,
   z: number,
@@ -986,7 +986,7 @@ function buildGuarita(
   g.add(b);
 }
 
-function buildFlagpoles(g: THREE.Group, pal: ForteDaFozPalette): void {
+function buildFlagpoles(g: THREE.Group, pal: ForteDeSaoJoaoBaptistaPalette): void {
   const poles = new StrutBatch();
   // Tall main Portuguese flag pole & secondary halyard pole on SW bastion parapet (input_file_1 & 2)
   poles.addCoords(-30.0, Y_TERRACE, 22.8, -30.0, Y_TERRACE + 9.8, 22.8, 0.07);
@@ -1011,7 +1011,7 @@ function buildFlagpoles(g: THREE.Group, pal: ForteDaFozPalette): void {
   g.add(flag);
 }
 
-function buildUShapedBarracksAndEastFacade(g: THREE.Group, pal: ForteDaFozPalette): void {
+function buildUShapedBarracksAndEastFacade(g: THREE.Group, pal: ForteDeSaoJoaoBaptistaPalette): void {
   // 1) LONG SOUTH BARRACKS WING (x = -21.0 .. +13.0, z = +2.0 .. +9.0, 1 tall story on Y_TERRACE)
   addBox(g, 34.0, 4.6, 7.0, -4.0, Y_TERRACE + 2.3, 5.5, pal.creamPlaster, 0, 5.5, 4.0);
   addHippedRoof(g, -21.0, 13.0, 2.0, 9.0, Y_TERRACE + 4.6, 3.0, pal.roofTerracotta, pal.roofRidge);
@@ -1123,7 +1123,7 @@ function buildUShapedBarracksAndEastFacade(g: THREE.Group, pal: ForteDaFozPalett
   addFramedWindow(g, 24.8, Y_TERRACE + 1.2, 18.12, 1.15, 2.25, 0, pal, true);
 }
 
-function buildOctagonalRenaissanceChurch(g: THREE.Group, pal: ForteDaFozPalette): void {
+function buildOctagonalRenaissanceChurch(g: THREE.Group, pal: ForteDeSaoJoaoBaptistaPalette): void {
   const ch = new THREE.Group();
   ch.position.set(4.8, Y_COURT, -6.5);
 
@@ -1290,7 +1290,7 @@ function buildOctagonalRenaissanceChurch(g: THREE.Group, pal: ForteDaFozPalette)
   g.add(ch);
 }
 
-function buildCourtyardTreesAndShrubs(g: THREE.Group, pal: ForteDaFozPalette): void {
+function buildCourtyardTreesAndShrubs(g: THREE.Group, pal: ForteDeSaoJoaoBaptistaPalette): void {
   const addClusterTree = (
     x: number,
     z: number,
@@ -1370,11 +1370,11 @@ function buildPreservedPromenadePalms(
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildForteFoz(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
+export function buildForteDeSaoJoaoBaptista(terrain: TerrainSystem, m: CityMaterials): THREE.Group {
   const foz = placeAtTerrain(FORT_LON, FORT_LAT, terrain, FORT_ROT_Y);
-  foz.name = 'forte-da-foz';
+  foz.name = 'forte-de-sao-joao-baptista';
 
-  const pal = createForteDaFozPalette();
+  const pal = createForteDeSaoJoaoBaptistaPalette();
   buildOuterFalsaBragaAndMoat(foz, pal);
   buildInnerBastionedCitadel(foz, pal);
   buildUShapedBarracksAndEastFacade(foz, pal);

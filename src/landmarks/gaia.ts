@@ -1,7 +1,7 @@
 /**
  * @file gaia.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -11,7 +11,7 @@
  * Composes every per-landmark builder in ./gaia into the single gaia-landmarks group.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 25/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -19,7 +19,7 @@ import type { CityMaterials } from '../world/materials.ts';
 import type { TerrainSystem } from '../world/terrain.ts';
 import { buildPortWineLodges } from './gaia/portWineLodges.ts';
 import { buildSerraDoPilar } from './gaia/serraDoPilar.ts';
-import { buildTelefericoGaia } from './gaia/telefericoDeGaia.ts';
+import { buildTelefericoDeGaia } from './gaia/telefericoDeGaia.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
@@ -29,7 +29,7 @@ export function buildGaiaLandmarks(terrain: TerrainSystem, materials: CityMateri
   group.add(
     buildSerraDoPilar(terrain, materials),
     buildPortWineLodges(terrain, materials),
-    buildTelefericoGaia(terrain, materials)
+    buildTelefericoDeGaia(terrain, materials)
   );
   return group;
 }

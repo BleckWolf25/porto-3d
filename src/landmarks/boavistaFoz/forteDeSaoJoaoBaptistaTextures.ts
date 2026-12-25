@@ -1,7 +1,7 @@
 /**
- * @file forteDaFozTextures.ts
+ * @file forteDeSaoJoaoBaptistaTextures.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -29,7 +29,7 @@ import {
 } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
-export interface ForteDaFozPalette {
+export interface ForteDeSaoJoaoBaptistaPalette {
   innerGranite: THREE.MeshStandardMaterial;
   outerRubble: THREE.MeshStandardMaterial;
   graniteTrim: THREE.MeshStandardMaterial;
@@ -429,7 +429,7 @@ function makeGateDoorTexture(): THREE.CanvasTexture {
 
 // ---------- PUBLIC API / EXPORTS
 
-export function createForteDaFozPalette(): ForteDaFozPalette {
+export function createForteDeSaoJoaoBaptistaPalette(): ForteDeSaoJoaoBaptistaPalette {
   const inner = makeGraniteMasonryMaps('#7b7a74', '#4d4c47', 1570, false, 1.15);
   const outer = makeGraniteMasonryMaps('#9d866c', '#635648', 1646, true, 1.1);
   const trim = makeFineSurfaceMaps('#a69e92', 1798, 0.08, 7000);
