@@ -1,7 +1,7 @@
 /**
  * @file hotLandmarks.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -53,7 +53,7 @@ export function createHotLandmarksGroup(
   const group = new THREE.Group();
   group.name = 'layer-landmarks';
   group.add(
-    buildDouroBridges(materials),
+    buildDouroBridges(terrain, materials),
     buildCenterLandmarks(terrain, materials),
     buildBoavistaFozLandmarks(terrain, materials),
     buildGaiaLandmarks(terrain, materials)
@@ -71,7 +71,10 @@ export function clearHotLandmarksBinding(): void {
 if (import.meta.hot) {
   import.meta.hot.accept('./bridges.ts', (mod) => {
     if (mod && binding) {
-      replaceDistrict('douro-bridges', mod.buildDouroBridges(binding.materials));
+      replaceDistrict(
+        'douro-bridges',
+        mod.buildDouroBridges(binding.terrain, binding.materials)
+      );
     }
   });
   import.meta.hot.accept('./center.ts', (mod) => {

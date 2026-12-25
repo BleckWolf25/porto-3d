@@ -1,7 +1,7 @@
 /**
  * @file materialsAndLandmarks.test.ts
  *
- * @version 1.1.0
+ * @version 1.2.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -23,6 +23,8 @@ import { after, before, describe, it } from 'node:test';
 import * as THREE from 'three';
 import { buildBoavistaFozLandmarks } from '../src/landmarks/boavistaFoz.ts';
 import { buildDouroBridges } from '../src/landmarks/bridges.ts';
+import { LANDMARK_MANIFEST } from '../src/landmarks/data/landmarkManifest.ts';
+import { LANDMARK_BUILDERS } from '../src/landmarks/landmarkBuilders.ts';
 import { buildGaiaLandmarks } from '../src/landmarks/gaia.ts';
 import { LANDMARK_PALETTES } from '../src/landmarks/landmarkPalettes.ts';
 import { LANDMARK_CATALOG } from '../src/landmarks/landmarkRegistry.ts';
@@ -163,6 +165,31 @@ describe('materials and hand-made landmarks integrity', () => {
     }
   });
 
+  it('wires every manifest row to one builder and its district folder', () => {
+    const districtZones: Record<string, string> = {
+      bridges: 'Bridges',
+      center: 'Historic Center',
+      boavistaFoz: 'Boavista & Foz',
+      gaia: 'Vila Nova de Gaia',
+    };
+    const ids = new Set<string>();
+    for (const entry of LANDMARK_MANIFEST) {
+      assert.ok(!ids.has(entry.catalog.id), `duplicate manifest id "${entry.catalog.id}"`);
+      ids.add(entry.catalog.id);
+      assert.equal(entry.catalog.zone, districtZones[entry.district]);
+      assert.ok(entry.exclusions.length > 0, `missing exclusions for "${entry.catalog.id}"`);
+      assert.ok(
+        LANDMARK_BUILDERS[entry.catalog.id] !== undefined,
+        `missing builder for "${entry.catalog.id}"`
+      );
+    }
+    assert.deepEqual(Object.keys(LANDMARK_BUILDERS).sort(), [...ids].sort());
+    assert.deepEqual(
+      LANDMARK_MANIFEST.map((entry) => entry.catalog.id),
+      LANDMARK_CATALOG.map((entry) => entry.id)
+    );
+  });
+
   it('builds all cataloged hand-made landmarks with valid meshes, lit materials, and zero NaN vertices', async () => {
     const m = createCityMaterials();
     const terrain = new TerrainSystem();
@@ -173,7 +200,7 @@ describe('materials and hand-made landmarks integrity', () => {
 
     const root = new THREE.Group();
     root.add(
-      buildDouroBridges(m),
+      buildDouroBridges(terrain, m),
       buildCenterLandmarks(terrain, m),
       buildBoavistaFozLandmarks(terrain, m),
       buildGaiaLandmarks(terrain, m)

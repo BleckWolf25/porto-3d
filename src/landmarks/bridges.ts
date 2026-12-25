@@ -1,14 +1,16 @@
 /**
  * @file bridges.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
  * @summary Aggregates the six Douro bridges (one module per bridge in ./bridges).
  *
  * @description
- * Composes every per-bridge builder in ./bridges into the single douro-bridges group.
+ * Composes the manifest rows of the bridges district in ./bridges into the single douro-bridges
+ * group using the shared landmark builder registry. The terrain argument matches the other
+ * district aggregators so one builder signature covers every landmark.
  *
  * @since 09/12/2026
  * @updated 25/12/2026
@@ -16,25 +18,18 @@
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../world/materials.ts';
-import { buildPonteDaArrabida } from './bridges/ponteDaArrabida.ts';
-import { buildPonteDoFreixo } from './bridges/ponteDoFreixo.ts';
-import { buildPonteDoInfante } from './bridges/ponteDoInfante.ts';
-import { buildPonteDomLuisI } from './bridges/ponteDomLuisI.ts';
-import { buildPonteMariaPia } from './bridges/ponteMariaPia.ts';
-import { buildPonteDeSaoJoao } from './bridges/ponteDeSaoJoao.ts';
+import type { TerrainSystem } from '../world/terrain.ts';
+import { LANDMARK_MANIFEST } from './data/landmarkManifest.ts';
+import { LANDMARK_BUILDERS } from './landmarkBuilders.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
-export function buildDouroBridges(materials: CityMaterials): THREE.Group {
+export function buildDouroBridges(terrain: TerrainSystem, materials: CityMaterials): THREE.Group {
   const group = new THREE.Group();
   group.name = 'douro-bridges';
-  group.add(
-    buildPonteDomLuisI(materials),
-    buildPonteDaArrabida(materials),
-    buildPonteDoInfante(materials),
-    buildPonteMariaPia(materials),
-    buildPonteDeSaoJoao(materials),
-    buildPonteDoFreixo(materials)
-  );
+  const entries = LANDMARK_MANIFEST.filter((entry) => entry.district === 'bridges');
+  for (const entry of entries) {
+    group.add(LANDMARK_BUILDERS[entry.catalog.id](terrain, materials));
+  }
   return group;
 }
