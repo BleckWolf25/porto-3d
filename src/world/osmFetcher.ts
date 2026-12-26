@@ -1,7 +1,7 @@
 /**
  * @file osmFetcher.ts
  *
- * @version 1.1.1
+ * @version 1.1.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,10 +13,11 @@
  * Web Worker execution.
  *
  * @since 09/12/2026
- * @updated 23/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import type { ChunkBounds } from '../geo/projection.ts';
+import { timeoutSignal } from './abortTimeout.ts';
 import { openOsmDb, readCachedChunk, writeCachedChunk } from './osm/cache.ts';
 import { buildOverpassQuery, hasChunkContent, normalizeOverpassJson } from './osm/normalize.ts';
 import type { NormalizedOsmChunk, OverpassResponse } from './osm/types.ts';
@@ -52,7 +53,7 @@ export type {
 export async function fetchOsmChunk(chunk: ChunkBounds, baseUrl = ''): Promise<NormalizedOsmChunk> {
   try {
     const prebaked = await fetch(`${baseUrl}/data/chunks/${chunk.id}.json`, {
-      signal: AbortSignal.timeout(2500),
+      signal: timeoutSignal(2500),
     });
     if (prebaked.ok) {
       const json = (await prebaked.json()) as NormalizedOsmChunk;
@@ -85,7 +86,7 @@ export async function fetchOsmChunk(chunk: ChunkBounds, baseUrl = ''): Promise<N
             Accept: 'application/json',
           },
           body: `data=${encodeURIComponent(query)}`,
-          signal: AbortSignal.timeout(45000),
+          signal: timeoutSignal(45000),
         });
         if (!resp.ok) {
           throw new Error(`Overpass HTTP ${resp.status}`);

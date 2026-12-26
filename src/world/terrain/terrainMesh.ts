@@ -1,7 +1,7 @@
 /**
  * @file terrainMesh.ts
  *
- * @version 1.3.0
+ * @version 1.3.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import type { WorldBoundsXZ } from '../../geo/projection.ts';
 import { getPreferredAnisotropy } from '../materials/canvasUtils.ts';
+import { createBudgetedCanvasTexture } from '../materials/canvasUtils.ts';
 
 // ---------- CONSTANTS
 
@@ -84,14 +85,14 @@ function createTerrainDetailMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.C
     bCtx.fillRect(x, y, w, h);
   }
 
-  const map = new THREE.CanvasTexture(cCol);
+  const map = createBudgetedCanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(220, 150);
   map.anisotropy = getPreferredAnisotropy();
 
-  const bumpMap = new THREE.CanvasTexture(cBump);
+  const bumpMap = createBudgetedCanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = THREE.RepeatWrapping;
   bumpMap.wrapT = THREE.RepeatWrapping;

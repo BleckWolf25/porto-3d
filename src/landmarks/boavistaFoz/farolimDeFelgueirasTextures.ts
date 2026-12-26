@@ -1,7 +1,7 @@
 /**
  * @file farolimDeFelgueirasTextures.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -16,7 +16,7 @@
  * textures stay non-shared for clean Vite HMR disposal via disposeObject3D.
  *
  * @since 24/12/2026
- * @updated 25/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -27,6 +27,7 @@ import {
   makeCanvas,
   mulberry32
 } from '../../world/materials/canvasUtils.ts';
+import { createBudgetedCanvasTexture } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 
@@ -199,19 +200,19 @@ function makePierDrumMaps(): {
     ctx.fillRect(px, py, 2, 2);
   }
 
-  const map = new THREE.CanvasTexture(cCol);
+  const map = createBudgetedCanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.ClampToEdgeWrapping;
   map.anisotropy = getPreferredAnisotropy();
 
-  const bumpMap = new THREE.CanvasTexture(cBump);
+  const bumpMap = createBudgetedCanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = THREE.RepeatWrapping;
   bumpMap.wrapT = THREE.ClampToEdgeWrapping;
   bumpMap.anisotropy = getPreferredAnisotropy();
 
-  const roughnessMap = new THREE.CanvasTexture(cRough);
+  const roughnessMap = createBudgetedCanvasTexture(cRough);
   roughnessMap.colorSpace = THREE.NoColorSpace;
   roughnessMap.wrapS = THREE.RepeatWrapping;
   roughnessMap.wrapT = THREE.ClampToEdgeWrapping;

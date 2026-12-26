@@ -1,7 +1,7 @@
 <!--
   @file App.svelte
 
-  @version 1.3.0
+  @version 1.4.0
   @author BleckWolf25
   @license MIT
 
@@ -13,7 +13,7 @@
   and WebGL scene diagnostics.
 
   @since 09/12/2026
-  @updated 25/12/2026
+  @updated 26/12/2026
 -->
 <script lang="ts">
   // ---------- IMPORTS
@@ -22,6 +22,7 @@
   import PortoScene from './components/PortoScene.svelte';
   import HudOverlay from './components/HudOverlay.svelte';
   import { CAMERA_PRESETS, LANDMARK_CATALOG } from './landmarks/landmarkRegistry.ts';
+  import { getDeviceProfile, isWebGLAvailable } from './state/deviceProfile.ts';
   import {
     DEFAULT_DIAGNOSTICS,
     DEFAULT_LAYERS_STATE,
@@ -59,6 +60,18 @@
 
   let sceneApi = $state.raw<PortoSceneApi | null>(null);
   let lastTargetUpdate = 0;
+
+  const deviceProfile = getDeviceProfile();
+  const webglAvailable = isWebGLAvailable();
+
+  function createPortoRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+    return new THREE.WebGLRenderer({
+      canvas,
+      antialias: deviceProfile.antialias,
+      alpha: true,
+      powerPreference: deviceProfile.lowPower ? 'default' : 'high-performance'
+    });
+  }
 
   // ---------- EVENT HANDLERS
   function handleTargetMove(lat: number, lon: number, elev: number): void {
@@ -128,20 +141,15 @@
 <!-- ---------- VIEWPORT ---------- -->
 
 <div class="viewport" aria-label="3D view of Porto, Vila Nova de Gaia, and Boavista">
-  <Canvas
-    createRenderer={(canvas) =>
-      new THREE.WebGLRenderer({
-        canvas,
-        antialias: true,
-        alpha: true,
-        powerPreference: 'high-performance'
-      })}
-    shadows={THREE.PCFShadowMap}
-    toneMapping={THREE.ACESFilmicToneMapping}
-    dpr={[1, 2]}
-    renderMode="on-demand"
-  >
-    <PortoScene
+  {#if webglAvailable}
+    <Canvas
+      createRenderer={createPortoRenderer}
+      shadows={deviceProfile.shadows ? THREE.PCFShadowMap : false}
+      toneMapping={THREE.ACESFilmicToneMapping}
+      dpr={[1, deviceProfile.maxDpr]}
+      renderMode="on-demand"
+    >
+      <PortoScene
       {layersVisible}
       {viewMode}
       {isolatedLandmarkId}
@@ -161,7 +169,14 @@
         sceneApi = api;
       }}
     />
-  </Canvas>
+    </Canvas>
+  {:else}
+    <div class="gl-fallback" role="alert">
+      <h1>Porto 1:1</h1>
+      <p>This device or browser cannot start WebGL, so the 3D city cannot show.</p>
+      <p>Turn on hardware acceleration or try a newer browser.</p>
+    </div>
+  {/if}
   <div class="vignette" aria-hidden="true"></div>
 </div>
 

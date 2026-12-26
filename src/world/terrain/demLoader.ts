@@ -1,7 +1,7 @@
 /**
  * @file demLoader.ts
  *
- * @version 1.1.0
+ * @version 1.1.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * a dense metric grid, and provides Catmull-Rom interpolation plus analytical fallback.
  *
  * @since 09/12/2026
- * @updated 10/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import {
@@ -22,6 +22,7 @@ import {
   xzToLonLat,
   type WorldBoundsXZ,
 } from '../../geo/projection.ts';
+import { timeoutSignal } from '../abortTimeout.ts';
 
 // ---------- CONSTANTS
 
@@ -135,7 +136,7 @@ async function fetchTerrariumTileHeights(
   }
 
   const url = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${zoom}/${tx}/${ty}.png`;
-  const resp = await fetch(url, { mode: 'cors', signal: AbortSignal.timeout(9000) });
+  const resp = await fetch(url, { mode: 'cors', signal: timeoutSignal(9000) });
   if (!resp.ok) {
     throw new Error(`Terrarium HTTP ${resp.status}`);
   }
@@ -187,7 +188,7 @@ function catmullRom(t: number): [number, number, number, number] {
 
 export async function tryLoadPrebakedDem(url: string, label: string): Promise<LoadedDemGrid | null> {
   try {
-    const resp = await fetch(url, { signal: AbortSignal.timeout(2500) });
+    const resp = await fetch(url, { signal: timeoutSignal(2500) });
     if (!resp.ok) return null;
     const json = (await resp.json()) as { cols?: number; rows?: number; heights?: number[] };
     if (json && Array.isArray(json.heights) && (json.cols ?? 0) > 1 && (json.rows ?? 0) > 1) {

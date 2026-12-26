@@ -1,7 +1,7 @@
 /**
  * @file landmarkTextures.ts
  *
- * @version 1.1.0
+ * @version 1.1.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -14,11 +14,17 @@
  * wave normal and roughness maps.
  *
  * @since 09/12/2026
- * @updated 25/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { finalizeTexture, getPreferredAnisotropy, makeCanvas, type PBRMaps } from './canvasUtils.ts';
+import {
+  createBudgetedCanvasTexture,
+  finalizeTexture,
+  getPreferredAnisotropy,
+  makeCanvas,
+  type PBRMaps
+} from './canvasUtils.ts';
 
 // ---------- PUBLIC API / EXPORTS
 
@@ -423,7 +429,7 @@ export function createClockDialTexture(bgHex = '#f5f0e4', ringHex = '#8b6f38'): 
   ctx.lineTo(cx - 72, cy - 12);
   ctx.stroke();
 
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = createBudgetedCanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -465,7 +471,7 @@ export function createFootballPitchTexture(): THREE.CanvasTexture {
   ctx.strokeRect((w - boxW) / 2, h - padY - boxH, boxW, boxH);
   ctx.strokeRect((w - sixW) / 2, h - padY - sixH, sixW, sixH);
 
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = createBudgetedCanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = getPreferredAnisotropy();
   return tex;

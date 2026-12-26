@@ -1,7 +1,7 @@
 <!--
   @file PortoScene.svelte
 
-  @version 2.6.0
+  @version 2.7.0
   @author BleckWolf25
   @license MIT
 
@@ -16,7 +16,7 @@
   map on a low-rate task.
 
   @since 09/12/2026
-  @updated 25/12/2026
+  @updated 26/12/2026
 -->
 <script lang="ts">
   // ---------- IMPORTS
@@ -32,6 +32,7 @@
   import { startCityWorldLoader, type CityLoaderHandle } from '../world/cityLoader.ts';
   import { CAMERA_PRESETS, LANDMARK_CATALOG, type CameraPreset } from '../landmarks/landmarkRegistry.ts';
   import { resolveEffectiveLayerVisibility } from '../state/cityViewState.ts';
+  import { getDeviceProfile } from '../state/deviceProfile.ts';
   import type {
     LayersState,
     LightingConfig,
@@ -71,6 +72,7 @@
   const PICK_MAX_MOVE_PX = 6;
   const WATER_FRAME_MIN_SECONDS = 0.05;
   const FOUNDATION_LOD_ALTITUDE_M = 90;
+  const profile = getDeviceProfile();
 
   function activeShadowHalf(): number {
     return isolatedLandmarkId ? ISOLATED_SHADOW_HALF : SHADOW_HALF;
@@ -125,7 +127,7 @@
   let skyElevationDeg = $state(29);
   let skyAzimuthDeg = $state(232);
   let skyUpdateTimer: ReturnType<typeof setTimeout> | null = null;
-  let pointerDown: { id: number; x: number; y: number } | null = null;
+  let pointerDown: { id: number; x: number; y: number; touch: boolean } | null = null;
   let waterNormalMap = $state.raw<THREE.Texture | null>(null);
   let waterFrameAccumulator = 0;
   let foundationMeshes: THREE.Mesh[] = [];
@@ -232,15 +234,16 @@
   }
 
   function handleCanvasPointerDown(event: PointerEvent): void {
-    if (event.button !== 0 || event.pointerType === 'touch') return;
-    pointerDown = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    if (event.button !== 0) return;
+    pointerDown = { id: event.pointerId, x: event.clientX, y: event.clientY, touch: event.pointerType === 'touch' };
   }
 
   function handleCanvasPointerUp(event: PointerEvent): void {
     if (!pointerDown || pointerDown.id !== event.pointerId) return;
     const moved = Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y);
+    const maxMove = pointerDown.touch ? 14 : PICK_MAX_MOVE_PX;
     pointerDown = null;
-    if (moved > PICK_MAX_MOVE_PX) return;
+    if (moved > maxMove) return;
     const landmarkId = pickLandmarkAt(event);
     if (landmarkId) {
       onLandmarkPick?.(landmarkId);
@@ -326,7 +329,7 @@
     const foundationVisibilityChanged = updateFoundationLod();
 
     if (sunLightRef) {
-      const texel = (activeShadowHalf() * 2) / 2048;
+      const texel = (activeShadowHalf() * 2) / profile.shadowMapSize;
       const nx = Math.round(controlsRef.target.x / texel) * texel;
       const ny = Math.round(controlsRef.target.y / texel) * texel;
       const nz = Math.round(controlsRef.target.z / texel) * texel;
@@ -565,6 +568,24 @@
     canvas.addEventListener('pointerdown', handleCanvasPointerDown);
     canvas.addEventListener('pointerup', handleCanvasPointerUp);
 
+    // A lost context must not freeze the page. Three.js restores GPU state on its own;
+    // these handlers only stop the default and request a fresh frame after restore.
+    const onContextLost = (event: Event): void => {
+      event.preventDefault();
+    };
+    const onContextRestored = (): void => {
+      markShadowsDirty();
+      invalidate();
+    };
+    const onViewportResize = (): void => {
+      invalidate();
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', onContextRestored, false);
+    window.addEventListener('resize', onViewportResize);
+    window.addEventListener('orientationchange', onViewportResize);
+    window.visualViewport?.addEventListener('resize', onViewportResize);
+
     const api: PortoSceneApi = {
       flyToPreset,
       flyToLandmark,
@@ -639,6 +660,11 @@
       waterTask.stop();
       canvas.removeEventListener('pointerdown', handleCanvasPointerDown);
       canvas.removeEventListener('pointerup', handleCanvasPointerUp);
+      canvas.removeEventListener('webglcontextlost', onContextLost, false);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
+      window.removeEventListener('resize', onViewportResize);
+      window.removeEventListener('orientationchange', onViewportResize);
+      window.visualViewport?.removeEventListener('resize', onViewportResize);
       waterNormalMap = null;
       foundationMeshes = [];
       loaderHandle?.destroy();
@@ -689,8 +715,8 @@
   color="#fff1dc"
   intensity={viewMode === 'landmarks-only' ? 2.1 : 1.9}
   position={[1000, 900, 1000]}
-  castShadow
-  shadow.mapSize={[2048, 2048]}
+  castShadow={profile.shadows}
+  shadow.mapSize={[profile.shadowMapSize, profile.shadowMapSize]}
   shadow.camera.near={50}
   shadow.camera.far={3600}
   shadow.camera.left={-SHADOW_HALF}

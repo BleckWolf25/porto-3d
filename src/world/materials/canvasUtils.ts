@@ -1,7 +1,7 @@
 /**
  * @file canvasUtils.ts
  *
- * @version 1.2.0
+ * @version 1.3.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -10,10 +10,11 @@
  * @description
  * Generates HTML5 canvas textures wrapped for Three.js PBR map pipelines (albedo, bump,
  * roughness), seeds deterministic noise, paints seam-free toroidal blotches, and produces
- * crisp signage materials for Gaia port wine lodges.
+ * crisp signage materials for Gaia port wine lodges. A texture budget can downscale every
+ * canvas texture for mobile devices to cut GPU and process memory use.
  *
  * @since 09/12/2026
- * @updated 25/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -29,15 +30,56 @@ export interface PBRMaps {
 // ---------- STATE
 
 let preferredAnisotropy = 4;
+let anisotropyCap = 8;
+let textureScale = 1;
+let maxTextureSize = 4096;
 
 // ---------- PUBLIC API / EXPORTS
 
+export function configureTextureBudget(scale: number, maxSize: number, maxAnisotropy: number): void {
+  textureScale = Math.max(0.25, Math.min(1, scale));
+  maxTextureSize = Math.max(64, Math.min(4096, Math.floor(maxSize)));
+  anisotropyCap = Math.max(1, Math.min(8, Math.floor(maxAnisotropy)));
+  preferredAnisotropy = Math.min(preferredAnisotropy, anisotropyCap);
+}
+
 export function setPreferredAnisotropy(maxAnisotropy: number): void {
-  preferredAnisotropy = Math.max(1, Math.min(8, Math.floor(maxAnisotropy)));
+  preferredAnisotropy = Math.max(1, Math.min(8, anisotropyCap, Math.floor(maxAnisotropy)));
 }
 
 export function getPreferredAnisotropy(): number {
   return preferredAnisotropy;
+}
+
+function budgetCanvas(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const width = canvas.width;
+  const height = canvas.height;
+  if (width <= 0 || height <= 0) return canvas;
+  const maxDim = Math.max(width, height);
+  const factor = Math.min(1, textureScale, maxTextureSize / maxDim);
+  if (factor >= 1) return canvas;
+  const w = Math.max(1, Math.round(width * factor));
+  const h = Math.max(1, Math.round(height * factor));
+  if (w === width && h === height) return canvas;
+  try {
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const ctx = out.getContext('2d');
+    if (!ctx) return canvas;
+    ctx.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in ctx) {
+      ctx.imageSmoothingQuality = 'medium';
+    }
+    ctx.drawImage(canvas, 0, 0, w, h);
+    return out;
+  } catch {
+    return canvas;
+  }
+}
+
+export function createBudgetedCanvasTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+  return new THREE.CanvasTexture(budgetCanvas(canvas));
 }
 
 export function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -55,7 +97,7 @@ export function finalizeTexture(
   repX = 1,
   repY = 1
 ): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = createBudgetedCanvasTexture(canvas);
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
@@ -80,7 +122,7 @@ export function createCanvasTexture(
   isColor: boolean,
   repeat: boolean
 ): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = createBudgetedCanvasTexture(canvas);
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   tex.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
@@ -126,7 +168,7 @@ export function createSignMaterial(text: string, bgHex: string, fgHex: string): 
   ctx.textBaseline = 'middle';
   ctx.fillText(text, 256, 50);
 
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = createBudgetedCanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = preferredAnisotropy;
   return new THREE.MeshStandardMaterial({

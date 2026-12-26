@@ -1,7 +1,7 @@
 /**
  * @file mercadoDoBolhaoTextures.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -12,12 +12,13 @@
  * the plaster, metal, glazing, and awning palette. All textures remain non-shared for clean HMR disposal.
  *
  * @since 25/12/2026
- * @updated 25/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import type { CityMaterials } from '../../world/materials.ts';
 import { getPreferredAnisotropy, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
+import { createBudgetedCanvasTexture } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 
@@ -77,13 +78,13 @@ function makeSlateShingleMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.Canv
     bCtx.fillRect(0, y, size, 2);
   }
 
-  const map = new THREE.CanvasTexture(cCol);
+  const map = createBudgetedCanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(3, 3);
   map.anisotropy = getPreferredAnisotropy();
 
-  const bumpMap = new THREE.CanvasTexture(cBump);
+  const bumpMap = createBudgetedCanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
   bumpMap.repeat.set(3, 3);
@@ -121,12 +122,12 @@ function makeGraniteBaseMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.Canva
     bCtx.fillRect(0, y, size, 2);
   }
 
-  const map = new THREE.CanvasTexture(cCol);
+  const map = createBudgetedCanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.anisotropy = getPreferredAnisotropy();
 
-  const bumpMap = new THREE.CanvasTexture(cBump);
+  const bumpMap = createBudgetedCanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
   bumpMap.anisotropy = getPreferredAnisotropy();
@@ -164,13 +165,13 @@ function makeCourtyardPavingMaps(): { map: THREE.CanvasTexture; bumpMap: THREE.C
     bCtx.beginPath(); bCtx.moveTo(0, i); bCtx.lineTo(size, i); bCtx.stroke();
   }
 
-  const map = new THREE.CanvasTexture(cCol);
+  const map = createBudgetedCanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(9, 20);
   map.anisotropy = getPreferredAnisotropy();
 
-  const bumpMap = new THREE.CanvasTexture(cBump);
+  const bumpMap = createBudgetedCanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
   bumpMap.repeat.set(9, 20);
@@ -190,7 +191,7 @@ function makeWingZincMaps(): THREE.CanvasTexture {
     ctx.fillStyle = 'rgba(225, 228, 230, 0.2)';
     ctx.fillRect(x + 2, 0, 2, size);
   }
-  const tex = new THREE.CanvasTexture(cCol);
+  const tex = createBudgetedCanvasTexture(cCol);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = getPreferredAnisotropy();

@@ -1,7 +1,7 @@
 /**
  * @file portWineLodgesTextures.ts
  *
- * @version 1.0.1
+ * @version 1.0.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -15,11 +15,12 @@
  * Graham's, Taylor's, Fonseca, Offley, Croft and Cockburn's).
  *
  * @since 24/12/2026
- * @updated 25/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import { createCanvasTexture, getPreferredAnisotropy, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
+import { createBudgetedCanvasTexture } from '../../world/materials/canvasUtils.ts';
 
 // ---------- TYPES
 export interface PortWineLodgesPalette {
@@ -386,7 +387,7 @@ function makeSignMaterial(text: string, style: SignStyle): THREE.MeshStandardMat
   ctx.font = `${style.weight ?? '700'} ${fontSize}px ${style.font ?? 'Georgia, serif'}`;
   ctx.fillText(text, textCenter + Math.round((textCenter - 512) * 0.0), 100, textWidth);
 
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = createBudgetedCanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = getPreferredAnisotropy();
   return new THREE.MeshStandardMaterial({

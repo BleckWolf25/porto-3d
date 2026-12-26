@@ -1,7 +1,7 @@
 /**
  * @file alfandegaNovaTextures.ts
  *
- * @version 1.0.2
+ * @version 1.0.3
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,11 +13,12 @@
  * makeCanvas from canvasUtils.ts.
  *
  * @since 23/12/2026
- * @updated 25/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
 import { getPreferredAnisotropy, makeCanvas, mulberry32 } from '../../world/materials/canvasUtils.ts';
+import { createBudgetedCanvasTexture } from '../../world/materials/canvasUtils.ts';
 import type { CityMaterials } from '../../world/materials.ts';
 
 // ---------- TYPES
@@ -133,12 +134,12 @@ function makeGraniteMaps(rusticated: boolean): {
     }
   }
 
-  const map = new THREE.CanvasTexture(cCol);
+  const map = createBudgetedCanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.anisotropy = getPreferredAnisotropy();
 
-  const bumpMap = new THREE.CanvasTexture(cBump);
+  const bumpMap = createBudgetedCanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
   bumpMap.anisotropy = getPreferredAnisotropy();
@@ -206,12 +207,12 @@ function makeTerracottaMaps(): {
     ctx.fill();
   }
 
-  const map = new THREE.CanvasTexture(cCol);
+  const map = createBudgetedCanvasTexture(cCol);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.anisotropy = getPreferredAnisotropy();
 
-  const bumpMap = new THREE.CanvasTexture(cBump);
+  const bumpMap = createBudgetedCanvasTexture(cBump);
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
   bumpMap.anisotropy = getPreferredAnisotropy();
@@ -242,7 +243,7 @@ function makeDoorBlueTexture(): THREE.CanvasTexture {
     }
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = createBudgetedCanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = getPreferredAnisotropy();
   return tex;
@@ -299,7 +300,7 @@ function makeCoatOfArmsTexture(): THREE.CanvasTexture {
   ctx.fill();
   ctx.stroke();
 
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = createBudgetedCanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = getPreferredAnisotropy();
   return tex;

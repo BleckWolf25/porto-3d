@@ -84,7 +84,10 @@
     onRetryTiles,
   }: Props = $props();
 
-  let activeDrawer = $state<DrawerTab>('layers');
+  // Phones start with the drawer closed so the map is clear on first view.
+  let activeDrawer = $state<DrawerTab>(
+    typeof window !== 'undefined' && window.innerWidth <= 720 ? null : 'layers'
+  );
   let landmarkQuery = $state('');
   let isolateOnJump = $state(false);
 
