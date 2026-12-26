@@ -1,7 +1,7 @@
 /**
  * @file cityLoader.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -14,7 +14,7 @@
  * manages retry and GPU resource cleanup lifecycles.
  *
  * @since 23/12/2026
- * @updated 23/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -34,6 +34,7 @@ import {
 } from './roads.ts';
 import { disposeObject3D } from './dispose.ts';
 import { getCachedCityWorld, setCachedCityWorld } from './worldCache.ts';
+import { getDeviceProfile } from '../state/deviceProfile.ts';
 import { clearHotLandmarksBinding, createHotLandmarksGroup } from '../landmarks/hotLandmarks.ts';
 import type { WorkerRequest, WorkerResponse } from '../workers/cityBuilder.worker.ts';
 import type { OsmProgressPayload } from '../types.ts';
@@ -99,6 +100,7 @@ export function startCityWorldLoader(callbacks: CityLoaderCallbacks): CityLoader
   } = callbacks;
 
   let destroyed = false;
+  const lowPower = getDeviceProfile().lowPower;
   let activeWorker: Worker | null = null;
   let failedTiles: ChunkBounds[] = [];
   let retryHandler: (() => Promise<void>) | null = null;
@@ -218,12 +220,12 @@ export function startCityWorldLoader(callbacks: CityLoaderCallbacks): CityLoader
 
       clearGroupChildren([bGroup, rdGroup, pGroup]);
 
-      const bRes = await buildMergedCityBuildings(chunkList, t, materials, yieldFrame);
+      const bRes = await buildMergedCityBuildings(chunkList, t, materials, yieldFrame, lowPower);
       if (destroyed) return;
       bGroup.add(bRes.group);
       lastBuildingsCount = bRes.count;
 
-      const rRes = await buildMergedRoadsAndParks(chunkList, t, materials, yieldFrame);
+      const rRes = await buildMergedRoadsAndParks(chunkList, t, materials, yieldFrame, lowPower);
       if (destroyed) return;
       rdGroup.add(rRes.roadsGroup);
       pGroup.add(rRes.parksGroup);
@@ -420,12 +422,14 @@ export function startCityWorldLoader(callbacks: CityLoaderCallbacks): CityLoader
           type: 'retry',
           origin: window.location.origin,
           tiles: failedTiles.slice(),
+          lowPower,
         } satisfies WorkerRequest);
       };
 
       activeWorker.postMessage({
         type: 'start',
         origin: window.location.origin,
+        lowPower,
       } satisfies WorkerRequest);
     } catch {
       void initFallbackMainThread();

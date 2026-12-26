@@ -1,7 +1,7 @@
 /**
  * @file walls.ts
  *
- * @version 1.0.0
+ * @version 1.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * and cleans rings before earcut hole triangulation so courtyard interiors stay genuinely open.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -278,9 +278,22 @@ export function emitBuildingWalls(
   minGround: number,
   eaveY: number,
   extraOffset: number,
-  style: BuildingStyle
+  style: BuildingStyle,
+  lite = false
 ): void {
   const allRings: Point2D[][] = [outer, ...holes2D];
+
+  if (lite) {
+    // Phones skip foundation, plinth, and cornice shells. The facade runs from just below
+    // the highest ground point to the eave in one ring, which uses far less memory.
+    const upperUvOpts = style.facadeKind === 'modern' ? MODERN_UV_OPTS : HISTORIC_UV_OPTS;
+    const wallTop = eaveY - 0.42;
+    const wallBase = extraOffset > 0 ? baseY : maxGround - 1.0;
+    for (const ring of allRings) {
+      emitWallRing(upperBatch, ring, wallBase, wallTop, upperUvOpts, style.wallColor);
+    }
+    return;
+  }
 
   if (extraOffset > 0) {
     emitTriangulatedCap(foundationWalls, outer, holes2D, baseY, style.foundationTopColor, 0.2, true);

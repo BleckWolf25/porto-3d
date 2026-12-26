@@ -1,7 +1,7 @@
 /**
  * @file cityBuilder.worker.ts
  *
- * @version 1.1.0
+ * @version 1.2.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * geometry buffers back to the main thread with zero-copy ArrayBuffer transferables.
  *
  * @since 10/12/2026
- * @updated 23/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import type * as THREE from 'three';
@@ -35,8 +35,8 @@ import type { OsmProgressPayload } from '../types.ts';
 // ---------- TYPES
 
 export type WorkerRequest =
-  | { type: 'start'; origin: string }
-  | { type: 'retry'; origin: string; tiles: ChunkBounds[] };
+  | { type: 'start'; origin: string; lowPower: boolean }
+  | { type: 'retry'; origin: string; tiles: ChunkBounds[]; lowPower: boolean };
 
 export type WorkerResponse =
   | { type: 'dem-status'; label: string }
@@ -92,7 +92,7 @@ function postTerrainReady(): void {
   );
 }
 
-async function fetchQueueAndRebuild(queue: ChunkBounds[], origin: string): Promise<void> {
+async function fetchQueueAndRebuild(queue: ChunkBounds[], origin: string, lowPower: boolean): Promise<void> {
   let cursor = 0;
   const failedTiles: ChunkBounds[] = [];
 
@@ -162,9 +162,11 @@ async function fetchQueueAndRebuild(queue: ChunkBounds[], origin: string): Promi
     },
   } satisfies WorkerResponse);
 
-  const buildings = await buildCityBuildingsBuffers(chunkList, terrain);
-  const roadsAndParks = await buildRoadsAndParksBuffers(chunkList, terrain);
+  const buildings = await buildCityBuildingsBuffers(chunkList, terrain, undefined, lowPower);
+  const roadsAndParks = await buildRoadsAndParksBuffers(chunkList, terrain, undefined, lowPower);
   const generationTimeMs = Math.round(performance.now() - t0);
+  // Mesh buffers are already built. Drop the parsed OSM objects before posting the result.
+  loadedChunks.clear();
 
   const finalSurf = terrain.surface!.slice();
   const stripHeights = terrain.computeOuterStripHeights();
@@ -211,8 +213,8 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
 
     const chunks = getChunkBoundsList();
     totalTilesCount = chunks.length;
-    await fetchQueueAndRebuild(chunks, msg.origin);
+    await fetchQueueAndRebuild(chunks, msg.origin, msg.lowPower === true);
   } else if (msg.type === 'retry' && msg.tiles.length > 0) {
-    await fetchQueueAndRebuild(msg.tiles, msg.origin);
+    await fetchQueueAndRebuild(msg.tiles, msg.origin, msg.lowPower === true);
   }
 };

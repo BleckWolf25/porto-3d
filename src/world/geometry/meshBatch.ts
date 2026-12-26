@@ -1,7 +1,7 @@
 /**
  * @file meshBatch.ts
  *
- * @version 2.1.0
+ * @version 2.2.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -58,6 +58,11 @@ class TypedFloatBuffer {
   public toTrimmed(): Float32Array {
     return this.data.slice(0, this.length);
   }
+
+  public release(): void {
+    this.data = new Float32Array(0);
+    this.length = 0;
+  }
 }
 
 export function buildGeometryFromRawBuffers(raw: RawGeometryBuffers): THREE.BufferGeometry {
@@ -83,6 +88,8 @@ export function collectTransferables(buffers: Array<RawGeometryBuffers | null | 
 // ---------- PUBLIC API / EXPORTS
 
 export class BatchArrays {
+  /** Disabled batches drop every triangle so lite mobile builds skip hidden underground shells. */
+  public disabled = false;
   private posBuf = new TypedFloatBuffer(4096);
   private normBuf = new TypedFloatBuffer(4096);
   private uvBuf = new TypedFloatBuffer(2048);
@@ -133,6 +140,7 @@ export class BatchArrays {
     cB: THREE.Color,
     cC: THREE.Color
   ): void {
+    if (this.disabled) return;
     const ux = bx - ax;
     const uy = by - ay;
     const uz = bz - az;
@@ -186,6 +194,13 @@ export class BatchArrays {
   public toGeometry(): THREE.BufferGeometry | null {
     const raw = this.toBufferData();
     return raw ? buildGeometryFromRawBuffers(raw) : null;
+  }
+
+  public release(): void {
+    this.posBuf.release();
+    this.normBuf.release();
+    this.uvBuf.release();
+    this.colBuf.release();
   }
 }
 
@@ -389,5 +404,12 @@ export class RibbonArrays {
   public toGeometry(includeUv = false): THREE.BufferGeometry | null {
     const raw = this.toBufferData(includeUv);
     return raw ? buildGeometryFromRawBuffers(raw) : null;
+  }
+
+  public release(): void {
+    this.posBuf.release();
+    this.normBuf.release();
+    this.colBuf.release();
+    this.uvBuf?.release();
   }
 }

@@ -1,7 +1,7 @@
 /**
  * @file buildBuildingsChunk.ts
  *
- * @version 2.0.0
+ * @version 2.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -15,7 +15,7 @@
  * pure transferable buffer builders for Web Worker offloading.
  *
  * @since 09/12/2026
- * @updated 10/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -166,7 +166,8 @@ function emitPreparedBuildingsToSectors(
   terrain: TerrainSystem,
   spatialDedupe: BuildingSpatialDedupe,
   duplicateCounter: { count: number },
-  sectorized: boolean
+  sectorized: boolean,
+  lite = false
 ): CityBuildingsBufferResult {
   for (let p = 0; p < prepParts.length; p++) {
     spatialDedupe.registerPart(prepParts[p]);
@@ -205,6 +206,10 @@ function emitPreparedBuildingsToSectors(
         modern: new BatchArrays(),
         roofs: new BatchArrays(),
       };
+      if (lite) {
+        s.foundations.disabled = true;
+        s.plinths.disabled = true;
+      }
       sectorMap.set(k, s);
     }
     return s;
@@ -287,7 +292,8 @@ function emitPreparedBuildingsToSectors(
       minGround,
       eaveY,
       extraOffset,
-      style
+      style,
+      lite
     );
 
     emitBuildingRoof(
@@ -309,7 +315,7 @@ function emitPreparedBuildingsToSectors(
 
   const sectors: BuildingSectorBuffers[] = [];
   for (const [sectorKey, s] of sectorMap.entries()) {
-    sectors.push({
+    const trimmed = {
       sectorKey,
       foundations: s.foundations.toBufferData(),
       plinths: s.plinths.toBufferData(),
@@ -317,7 +323,16 @@ function emitPreparedBuildingsToSectors(
       azulejo: s.azulejo.toBufferData(),
       modern: s.modern.toBufferData(),
       roofs: s.roofs.toBufferData(),
-    });
+    };
+    // Free the oversized source buffers as each sector is trimmed, so the build does not
+    // hold two full copies at the same time.
+    s.foundations.release();
+    s.plinths.release();
+    s.historic.release();
+    s.azulejo.release();
+    s.modern.release();
+    s.roofs.release();
+    sectors.push(trimmed);
   }
 
   return { sectors, count, skippedDuplicates: duplicateCounter.count };
@@ -374,6 +389,7 @@ export function buildBuildingsChunk(
     terrain,
     spatialDedupe,
     duplicateCounter,
+    false,
     false
   );
   return assembleBuildingSectorsFromBuffers(bufRes, materials);
@@ -382,7 +398,8 @@ export function buildBuildingsChunk(
 export async function buildCityBuildingsBuffers(
   chunks: NormalizedOsmChunk[],
   terrain: TerrainSystem,
-  onYield?: () => Promise<void>
+  onYield?: () => Promise<void>,
+  lite = false
 ): Promise<CityBuildingsBufferResult> {
   const seenIds = new Set<string>();
   const consumedOutlineWayIds = new Set<number>();
@@ -416,7 +433,8 @@ export async function buildCityBuildingsBuffers(
     terrain,
     spatialDedupe,
     duplicateCounter,
-    true
+    true,
+    lite
   );
 }
 
@@ -424,8 +442,9 @@ export async function buildMergedCityBuildings(
   chunks: NormalizedOsmChunk[],
   terrain: TerrainSystem,
   materials: CityMaterials,
-  onYield?: () => Promise<void>
+  onYield?: () => Promise<void>,
+  lite = false
 ): Promise<BuildingsChunkResult> {
-  const bufRes = await buildCityBuildingsBuffers(chunks, terrain, onYield);
+  const bufRes = await buildCityBuildingsBuffers(chunks, terrain, onYield, lite);
   return assembleBuildingSectorsFromBuffers(bufRes, materials);
 }

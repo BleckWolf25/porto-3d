@@ -1,7 +1,7 @@
 <!--
   @file PortoScene.svelte
 
-  @version 2.7.0
+  @version 2.8.0
   @author BleckWolf25
   @license MIT
 
@@ -166,10 +166,13 @@
     await tick();
     if (!cameraRef) return;
     for (const mesh of foundationMeshes) mesh.visible = true;
-    try {
-      await renderer.compileAsync(scene, cameraRef);
-    } catch {
-      // Compilation is best effort; rendering still succeeds without it.
+    // Low-power devices compile lazily per material to avoid a memory spike at load.
+    if (!profile.lowPower) {
+      try {
+        await renderer.compileAsync(scene, cameraRef);
+      } catch {
+        // Compilation is best effort; rendering still succeeds without it.
+      }
     }
     updateFoundationLod();
     invalidate();

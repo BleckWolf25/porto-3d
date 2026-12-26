@@ -1,7 +1,7 @@
 /**
  * @file roads.ts
  *
- * @version 2.2.0
+ * @version 2.3.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -355,8 +355,12 @@ function emitSurfacePolygon(
   collectTrees: boolean,
   isForest: boolean,
   treeCoords: Array<{ x: number; y: number; z: number; scale: number; tint: number }>,
-  includeUv = false
+  includeUv = false,
+  lite = false
 ): boolean {
+  const maxEdge = lite ? 24 : PARK_MAX_EDGE_M;
+  const nearRoadMaxEdge = lite ? 12 : PARK_NEAR_ROAD_MAX_EDGE_M;
+  const treeLimit = lite ? 1600 : MAX_GLOBAL_TREES;
   const rawPts: Point2D[] = [];
   for (const [lon, lat] of outerLonLat) {
     const xz = lonLatToXZ(lon, lat);
@@ -383,7 +387,7 @@ function emitSurfacePolygon(
     const b = ccw[i1];
     const c = ccw[i2];
     if (!a || !b || !c) continue;
-    bisectTriangleLongestEdge(a, b, c, PARK_MAX_EDGE_M, baseTris, 0);
+    bisectTriangleLongestEdge(a, b, c, maxEdge, baseTris, 0);
   }
 
   const finalTris: Array<[Point2D, Point2D, Point2D]> = [];
@@ -406,7 +410,7 @@ function emitSurfacePolygon(
     }
 
     const fineTris: Array<[Point2D, Point2D, Point2D]> = [];
-    bisectTriangleLongestEdge(a, b, c, PARK_NEAR_ROAD_MAX_EDGE_M, fineTris, 0);
+    bisectTriangleLongestEdge(a, b, c, nearRoadMaxEdge, fineTris, 0);
     for (let f = 0; f < fineTris.length; f++) {
       const [fa, fb, fc] = fineTris[f];
       const cx = (fa[0] + fb[0] + fc[0]) / 3;
@@ -481,7 +485,7 @@ function emitSurfacePolygon(
 
     if (
       collectTrees &&
-      treeCoords.length < MAX_GLOBAL_TREES &&
+      treeCoords.length < treeLimit &&
       (t * 31 + Math.round(a[0])) % (isForest ? 3 : 7) === 0
     ) {
       const ty = terrain.sampleElevation(tx, tz);
@@ -509,8 +513,10 @@ function buildRoadsAndParksBufferData(
   terrain: TerrainSystem,
   seenIds: Set<string>,
   plazas: OsmPlaza[],
-  sectorized: boolean
+  sectorized: boolean,
+  lite = false
 ): RoadsAndParksBufferResult {
+  const roadStep = lite ? 12 : ROAD_SUBDIVIDE_M;
   const sectorMap = new Map<string, SectorRibbonBatches>();
   const getSector = (x: number, z: number): SectorRibbonBatches => {
     const k = sectorized ? getSectorKey(x, z) : 'all';
@@ -542,13 +548,13 @@ function buildRoadsAndParksBufferData(
     const spec = ROAD_SPECS[r.highway] ?? ROAD_SPECS.residential;
     const halfW = spec.width * 0.5;
     const maxGrade = ROAD_MAX_GRADE[r.highway] ?? 0.16;
-    const pts = prepareRoadProfile(r.coords, terrain, halfW, maxGrade);
+    const pts = prepareRoadProfile(r.coords, terrain, halfW, maxGrade, roadStep);
     tmpColor.set(spec.color);
     for (let i = 0; i < pts.length - 1; i++) {
       roadIndex.addSegment(pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z, halfW);
       const sec = getSector((pts[i].x + pts[i + 1].x) * 0.5, (pts[i].z + pts[i + 1].z) * 0.5);
       const target = spec.isCalcada ? sec.calcada : sec.asphalt;
-      target.addConformedRoadSegment(pts[i], pts[i + 1], halfW, spec.lift, tmpColor, sampleElev, true);
+      target.addConformedRoadSegment(pts[i], pts[i + 1], halfW, spec.lift, tmpColor, sampleElev, !lite);
     }
     roadsCount++;
   }
@@ -561,7 +567,7 @@ function buildRoadsAndParksBufferData(
     const isMetro = rail.railway === 'light_rail' || rail.railway === 'subway' || rail.railway === 'tram';
     tmpColor.set(isMetro ? '#5c554c' : '#4a433d');
     const halfW = isMetro ? 2.2 : 2.9;
-    const pts = prepareRoadProfile(rail.coords, terrain, halfW, 0.1);
+    const pts = prepareRoadProfile(rail.coords, terrain, halfW, 0.1, roadStep);
     for (let i = 0; i < pts.length - 1; i++) {
       roadIndex.addSegment(pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z, halfW);
       const sec = getSector((pts[i].x + pts[i + 1].x) * 0.5, (pts[i].z + pts[i + 1].z) * 0.5);
@@ -594,7 +600,8 @@ function buildRoadsAndParksBufferData(
       false,
       false,
       treeCoords,
-      true
+      true,
+      lite
     );
   }
 
@@ -615,7 +622,9 @@ function buildRoadsAndParksBufferData(
         roadIndex,
         true,
         p.isForest,
-        treeCoords
+        treeCoords,
+        false,
+        lite
       )
     ) {
       parksCount++;
@@ -634,19 +643,27 @@ function buildRoadsAndParksBufferData(
       null,
       false,
       false,
-      treeCoords
+      treeCoords,
+      false,
+      lite
     );
   }
 
   const sectors: RoadsAndParksSectorBuffers[] = [];
   for (const [sectorKey, s] of sectorMap.entries()) {
-    sectors.push({
+    const trimmed = {
       sectorKey,
       asphalt: s.asphalt.toBufferData(false),
       calcada: s.calcada.toBufferData(true),
       walls: s.walls.toBufferData(false),
       parks: s.parks.toBufferData(false),
-    });
+    };
+    // Free the oversized source buffers as each sector is trimmed.
+    s.asphalt.release();
+    s.calcada.release();
+    s.walls.release();
+    s.parks.release();
+    sectors.push(trimmed);
   }
 
   const treeData = new Float32Array(treeCoords.length * 5);
@@ -770,7 +787,8 @@ export function buildRoadsAndParksChunk(
   terrain: TerrainSystem,
   materials: CityMaterials,
   seenIds: Set<string>,
-  plazas: OsmPlaza[] = []
+  plazas: OsmPlaza[] = [],
+  lite = false
 ): RoadsAndParksResult {
   const bufRes = buildRoadsAndParksBufferData(
     roads,
@@ -781,7 +799,8 @@ export function buildRoadsAndParksChunk(
     terrain,
     seenIds,
     plazas,
-    false
+    false,
+    lite
   );
   return assembleRoadsAndParksFromBuffers(bufRes, materials);
 }
@@ -789,7 +808,8 @@ export function buildRoadsAndParksChunk(
 export async function buildRoadsAndParksBuffers(
   chunks: NormalizedOsmChunk[],
   terrain: TerrainSystem,
-  onYield?: () => Promise<void>
+  onYield?: () => Promise<void>,
+  lite = false
 ): Promise<RoadsAndParksBufferResult> {
   const seenIds = new Set<string>();
   const allRoads: OsmRoad[] = [];
@@ -819,7 +839,8 @@ export async function buildRoadsAndParksBuffers(
     terrain,
     seenIds,
     allPlazas,
-    true
+    true,
+    lite
   );
 }
 
@@ -827,8 +848,9 @@ export async function buildMergedRoadsAndParks(
   chunks: NormalizedOsmChunk[],
   terrain: TerrainSystem,
   materials: CityMaterials,
-  onYield?: () => Promise<void>
+  onYield?: () => Promise<void>,
+  lite = false
 ): Promise<RoadsAndParksResult> {
-  const bufRes = await buildRoadsAndParksBuffers(chunks, terrain, onYield);
+  const bufRes = await buildRoadsAndParksBuffers(chunks, terrain, onYield, lite);
   return assembleRoadsAndParksFromBuffers(bufRes, materials);
 }
