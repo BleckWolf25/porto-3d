@@ -1,7 +1,7 @@
 /**
  * @file roads.ts
  *
- * @version 2.1.0
+ * @version 2.2.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -14,7 +14,7 @@
  * transferable buffer builders for Web Worker offloading.
  *
  * @since 09/12/2026
- * @updated 23/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -58,6 +58,7 @@ const PARK_SURFACE_LIFT_M = 0.06;
 const PLAZA_SURFACE_LIFT_M = 0.20;
 const MAX_GLOBAL_TREES = 6500;
 const ROAD_SUBDIVIDE_M = 6.0;
+const ROAD_CLEARANCE_M = 0.12;
 
 interface RoadSpec {
   width: number;
@@ -65,6 +66,24 @@ interface RoadSpec {
   lift: number;
   isCalcada?: boolean;
 }
+
+const ROAD_MAX_GRADE: Record<string, number> = {
+  motorway: 0.08,
+  motorway_link: 0.1,
+  trunk: 0.09,
+  trunk_link: 0.1,
+  primary: 0.1,
+  primary_link: 0.12,
+  secondary: 0.12,
+  secondary_link: 0.14,
+  tertiary: 0.14,
+  tertiary_link: 0.15,
+  residential: 0.16,
+  unclassified: 0.16,
+  living_street: 0.18,
+  pedestrian: 0.18,
+  service: 0.2,
+};
 
 const ROAD_SPECS: Record<string, RoadSpec> = {
   motorway: { width: 14, color: '#272b30', lift: 0.50 },
@@ -213,7 +232,7 @@ function subdividePolylineXZ(
     if (i > 0) {
       const prev = out[out.length - 1];
       const dist = Math.hypot(p.x - prev.x, p.z - prev.z);
-      const steps = Math.min(48, Math.floor(dist / maxSegLen));
+      const steps = Math.min(512, Math.max(0, Math.ceil(dist / maxSegLen) - 1));
       for (let s = 1; s <= steps; s++) {
         const t = s / (steps + 1);
         const sx = prev.x + (p.x - prev.x) * t;
@@ -224,6 +243,69 @@ function subdividePolylineXZ(
     out.push({ x: p.x, y: terrain.sampleElevation(p.x, p.z), z: p.z });
   }
   return out;
+}
+
+function prepareRoadProfile(
+  coordsLonLat: Array<[number, number]>,
+  terrain: TerrainSystem,
+  halfW: number,
+  maxGrade: number,
+  maxSegLen = ROAD_SUBDIVIDE_M
+): Point3D[] {
+  const pts = subdividePolylineXZ(coordsLonLat, terrain, maxSegLen);
+  const n = pts.length;
+  if (n < 3) return pts;
+
+  const sample = (x: number, z: number): number => terrain.sampleElevation(x, z);
+  const raw = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    raw[i] = Math.max(
+      sample(p.x, p.z),
+      sample(p.x + halfW, p.z),
+      sample(p.x - halfW, p.z),
+      sample(p.x, p.z + halfW),
+      sample(p.x, p.z - halfW)
+    );
+  }
+
+  // Moving average over about +-12 m to absorb the 8 m terrain grid steps.
+  const smooth = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    let wSum = 0;
+    for (let k = -2; k <= 2; k++) {
+      const j = Math.max(0, Math.min(n - 1, i + k));
+      const w = 1 - Math.abs(k) / 3;
+      sum += raw[j] * w;
+      wSum += w;
+    }
+    smooth[i] = sum / wSum;
+  }
+  smooth[0] = raw[0];
+  smooth[n - 1] = raw[n - 1];
+
+  // Grade limiter: clamp the height change between neighbours, keeping both ends fixed so
+  // ways that meet at a node still share the same height.
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 1; i < n - 1; i++) {
+      const ds = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      const lim = maxGrade * ds;
+      smooth[i] = Math.max(smooth[i - 1] - lim, Math.min(smooth[i - 1] + lim, smooth[i]));
+    }
+    for (let i = n - 2; i >= 1; i--) {
+      const ds = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+      const lim = maxGrade * ds;
+      smooth[i] = Math.max(smooth[i + 1] - lim, Math.min(smooth[i + 1] + lim, smooth[i]));
+    }
+  }
+
+  for (let i = 0; i < n; i++) {
+    // Never place the deck below the local terrain, plus a small clearance so terrain between
+    // two profile points cannot poke through the road.
+    pts[i].y = Math.max(smooth[i], raw[i]) + ROAD_CLEARANCE_M;
+  }
+  return pts;
 }
 
 function longestEdgeLength2D(a: Point2D, b: Point2D, c: Point2D): { maxLen: number; edge: 0 | 1 | 2 } {
@@ -458,9 +540,10 @@ function buildRoadsAndParksBufferData(
     if (r.tunnel || r.bridge) continue;
 
     const spec = ROAD_SPECS[r.highway] ?? ROAD_SPECS.residential;
-    const pts = subdividePolylineXZ(r.coords, terrain);
-    tmpColor.set(spec.color);
     const halfW = spec.width * 0.5;
+    const maxGrade = ROAD_MAX_GRADE[r.highway] ?? 0.16;
+    const pts = prepareRoadProfile(r.coords, terrain, halfW, maxGrade);
+    tmpColor.set(spec.color);
     for (let i = 0; i < pts.length - 1; i++) {
       roadIndex.addSegment(pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z, halfW);
       const sec = getSector((pts[i].x + pts[i + 1].x) * 0.5, (pts[i].z + pts[i + 1].z) * 0.5);
@@ -476,9 +559,9 @@ function buildRoadsAndParksBufferData(
     if (rail.tunnel) continue;
 
     const isMetro = rail.railway === 'light_rail' || rail.railway === 'subway' || rail.railway === 'tram';
-    const pts = subdividePolylineXZ(rail.coords, terrain);
     tmpColor.set(isMetro ? '#5c554c' : '#4a433d');
     const halfW = isMetro ? 2.2 : 2.9;
+    const pts = prepareRoadProfile(rail.coords, terrain, halfW, 0.1);
     for (let i = 0; i < pts.length - 1; i++) {
       roadIndex.addSegment(pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z, halfW);
       const sec = getSector((pts[i].x + pts[i + 1].x) * 0.5, (pts[i].z + pts[i + 1].z) * 0.5);

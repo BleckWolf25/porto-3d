@@ -1,7 +1,7 @@
 /**
  * @file meshBatch.ts
  *
- * @version 2.0.1
+ * @version 2.1.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * Worker offloading and direct THREE.BufferGeometry assembly.
  *
  * @since 09/12/2026
- * @updated 23/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -315,31 +315,19 @@ export class RibbonArrays {
     const dxp = p1.x + nx * halfW;
     const dzp = p1.z + nz * halfW;
 
+    // Skip only segments that run fully inside water. A road that touches the bank keeps
+    // its ribbon so waterfront streets do not break into gaps.
+    if (p0.y < 0.25 && p1.y < 0.25) return;
+
     const hL0 = sampleElevation(ax, az);
-    const hC0 = p0.y;
     const hR0 = sampleElevation(bx, bz);
     const hL1 = sampleElevation(dxp, dzp);
-    const hC1 = p1.y;
     const hR1 = sampleElevation(cx, cz);
 
-    const mx = (p0.x + p1.x) * 0.5;
-    const mz = (p0.z + p1.z) * 0.5;
-    const hML = sampleElevation(mx + nx * halfW, mz + nz * halfW);
-    const hMC = sampleElevation(mx, mz);
-    const hMR = sampleElevation(mx - nx * halfW, mz - nz * halfW);
-
-    const minCrossH = Math.min(hL0, hC0, hR0, hL1, hC1, hR1);
-    if (minCrossH < 0.25 && Math.max(hC0, hC1) < 0.8) return;
-
-    let y0 = Math.max(hL0, hC0, hR0) + lift;
-    let y1 = Math.max(hL1, hC1, hR1) + lift;
-    const yMidNeeded = Math.max(hML, hMC, hMR) + lift;
-    const yMidCurrent = (y0 + y1) * 0.5;
-    if (yMidNeeded > yMidCurrent) {
-      const bump = yMidNeeded - yMidCurrent;
-      y0 += bump;
-      y1 += bump;
-    }
+    // One deck height per shared profile point. Adjacent segments use the same value, so
+    // they cannot disagree at their joint.
+    const y0 = p0.y + lift;
+    const y1 = p1.y + lift;
 
     const vLen = len * 0.08;
     const uSpan = halfW * 0.16;

@@ -1,7 +1,7 @@
 /**
  * @file terrain.ts
  *
- * @version 1.2.0
+ * @version 1.3.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * sampling, worker surface hydration, and live mesh geometry refresh.
  *
  * @since 09/12/2026
- * @updated 23/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -51,6 +51,8 @@ import {
 const SERRA_PILAR_XZ = lonLatToXZ(-8.6075, 41.1382);
 const GUINDAIS_XZ = lonLatToXZ(-8.6050, 41.1416);
 const WATER_CLAMP_DEPTH_M = -2.6;
+const SHORE_BLEND_CELLS = 5;
+const SHORE_HEIGHT_M = 0.35;
 
 // ---------- TYPES
 
@@ -246,8 +248,8 @@ export class TerrainSystem {
       return quayH + (Math.max(quayH, demH) - quayH) * blend;
     }
 
-    if (bankDist < 26) {
-      const t = bankDist / 26;
+    if (bankDist < 48) {
+      const t = Math.max(0, bankDist / 48);
       const smooth = t * t * (3 - 2 * t);
       return demH * smooth;
     }
@@ -307,12 +309,14 @@ export class TerrainSystem {
     let clampedCount = 0;
     const cols = this.surfaceCols;
     const rows = this.surfaceRows;
+    const waterMask = new Uint8Array(cols * rows);
     for (let r = 0; r < rows; r++) {
       const z = this.surfaceZ0 + r * SURFACE_CELL;
       for (let c = 0; c < cols; c++) {
         const x = this.surfaceX0 + c * SURFACE_CELL;
         if (isPointInWaterXZ(x, z)) {
           const idx = r * cols + c;
+          waterMask[idx] = 1;
           if (this.surface[idx] > WATER_CLAMP_DEPTH_M) {
             this.surface[idx] = WATER_CLAMP_DEPTH_M;
             clampedCount++;
@@ -320,11 +324,56 @@ export class TerrainSystem {
         }
       }
     }
+    const blendedCount = this.blendWaterShore(waterMask);
 
-    if (terrainMesh && clampedCount > 0) {
+    if (terrainMesh && (clampedCount > 0 || blendedCount > 0)) {
       refreshTerrainMeshGeometry(terrainMesh, this.createSurfaceView());
     }
     return clampedCount;
+  }
+
+  private blendWaterShore(waterMask: Uint8Array): number {
+    const grid = this.surface;
+    if (!grid) return 0;
+    const cols = this.surfaceCols;
+    const rows = this.surfaceRows;
+    const R = SHORE_BLEND_CELLS;
+    const weights = new Float32Array(cols * rows);
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (!waterMask[r * cols + c]) continue;
+        for (let dr = -R; dr <= R; dr++) {
+          const rr = r + dr;
+          if (rr < 0 || rr >= rows) continue;
+          for (let dc = -R; dc <= R; dc++) {
+            const cc = c + dc;
+            if (cc < 0 || cc >= cols) continue;
+            const d = Math.max(Math.abs(dr), Math.abs(dc));
+            if (d === 0) continue;
+            const t = 1 - d / (R + 1);
+            const w = t * t * (3 - 2 * t) * 0.9;
+            const ni = rr * cols + cc;
+            if (w > weights[ni]) weights[ni] = w;
+          }
+        }
+      }
+    }
+
+    let changed = 0;
+    for (let i = 0; i < grid.length; i++) {
+      if (waterMask[i]) continue;
+      const w = weights[i];
+      if (w <= 0) continue;
+      const h = grid[i];
+      if (h <= SHORE_HEIGHT_M) continue;
+      const next = h + (SHORE_HEIGHT_M - h) * w;
+      if (next < h) {
+        grid[i] = next;
+        changed++;
+      }
+    }
+    return changed;
   }
 
   public sampleElevation(x: number, z: number): number {

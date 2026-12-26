@@ -1,7 +1,7 @@
 /**
  * @file terrainMesh.ts
  *
- * @version 1.2.0
+ * @version 1.3.0
  * @author BleckWolf25
  * @license MIT
  *
@@ -14,7 +14,7 @@
  * clamping.
  *
  * @since 09/12/2026
- * @updated 25/12/2026
+ * @updated 26/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -168,14 +168,15 @@ function paintVertexColors(
   const existingColor = geom.getAttribute('color') as THREE.BufferAttribute | undefined;
   const colors = existingColor ? (existingColor.array as Float32Array) : new Float32Array(pos.count * 3);
 
-  const cGranite = new THREE.Color('#4c473f');
-  const cMossCliff = new THREE.Color('#405234');
+  const cGranite = new THREE.Color('#6f685d');
+  const cMossCliff = new THREE.Color('#5a6a4c');
   const cUrban = new THREE.Color('#6a645c');
   const cPark = new THREE.Color('#3f5a31');
   const cHorizon = new THREE.Color('#6a7563');
   const cSand = new THREE.Color('#d2bc8e');
   const cRiverbed = new THREE.Color('#16262d');
   const tmp = new THREE.Color();
+  const tmpRock = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
     const vx = pos.getX(i) + offsetX;
@@ -189,12 +190,15 @@ function paintVertexColors(
       tmp.copy(cRiverbed);
     } else if (vx < -4300 && vy < 4.8) {
       tmp.copy(cSand);
-    } else if (ny < 0.85) {
-      const mossBlend = vz > 100 && ny > 0.65 ? 0.42 : 0.15;
-      tmp.copy(cGranite).lerp(cMossCliff, mossBlend);
     } else {
       const greenBias = Math.max(0, Math.min(1, (vy - 30) / 90)) * 0.34;
       tmp.copy(cUrban).lerp(cPark, greenBias);
+      const steep = Math.max(0, Math.min(1, (0.9 - ny) / 0.3));
+      if (steep > 0) {
+        const mossBlend = vz > 100 && ny > 0.6 ? 0.4 : 0.16;
+        tmpRock.copy(cGranite).lerp(cMossCliff, mossBlend);
+        tmp.lerp(tmpRock, steep * 0.8);
+      }
     }
 
     if (outsideDist > 0 && vy > 0.1) {
