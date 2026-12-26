@@ -1,7 +1,7 @@
 <!--
   @file HudOverlay.svelte
 
-  @version 1.0.0
+  @version 1.1.0
   @author BleckWolf25
   @license MIT
 
@@ -11,10 +11,11 @@
   Provides a streamlined telemetry card with Full City vs. Landmarks-Only mode toggle,
   collapsible popover tools (Layers, Landmarks catalog with isolation support, and Inspect
   diagnostics/lighting controls), keyboard shortcuts (1-8 presets, H hide UI, L landmarks mode,
-  I inspect, R reset camera), and a responsive camera preset strip.
+  I inspect, R reset camera), and a responsive camera preset strip. Marks the header and
+  toolbar while a drawer is open so phones can hide the header under the drawer.
 
   @since 09/12/2026
-  @updated 09/12/2026
+  @updated 26/12/2026
 -->
 <script lang="ts">
   // ---------- IMPORTS
@@ -141,7 +142,7 @@
 <!-- ---------- TELEMETRY & VIEW MODE PANEL ---------- -->
 
 {#if !hudCollapsed}
-  <header class="hud-top-left" aria-label="City model status">
+  <header class="hud-top-left" class:drawer-open={activeDrawer !== null} aria-label="City model status">
     <div class="hud-title-row">
       <h1>Porto 1:1</h1>
       <div class="mode-switch" role="group" aria-label="Viewport render mode">
@@ -187,9 +188,11 @@
       </div>
     </div>
 
-    <div class="progress-track" aria-hidden="true">
-      <div class="progress-fill" style:width={`${progressPct}%`}></div>
-    </div>
+    {#if progressPct < 100}
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill" style:width={`${progressPct}%`}></div>
+      </div>
+    {/if}
 
     {#if isolatedEntry}
       <div class="isolation-banner">
@@ -212,7 +215,7 @@
 
 <!-- ---------- UTILITY TOOLS & DRAWERS ---------- -->
 
-<aside class="hud-top-right" aria-label="Viewport tools and layers">
+<aside class="hud-top-right" class:drawer-open={activeDrawer !== null} aria-label="Viewport tools and layers">
   <div class="toolbar-row">
     {#if !hudCollapsed}
       <button
