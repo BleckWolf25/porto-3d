@@ -45,14 +45,15 @@ import {
   refreshTerrainMeshGeometry,
   type TerrainSurfaceView,
 } from './terrain/terrainMesh.ts';
+import type { StitchedWaterPolygon } from './osm/waterStitcher.ts';
 
 // ---------- CONSTANTS
 
-const SERRA_PILAR_XZ = lonLatToXZ(-8.6075, 41.1382);
-const GUINDAIS_XZ = lonLatToXZ(-8.6050, 41.1416);
 const WATER_CLAMP_DEPTH_M = -2.6;
-const SHORE_BLEND_CELLS = 5;
-const SHORE_HEIGHT_M = 0.35;
+const OPEN_WATER_DEPTH_M = 2.6;
+const INLAND_WATER_DEPTH_M = 0.8;
+const WATER_INDEX_CELL_M = 256;
+const LAND_MIN_HEIGHT_M = 0.25;
 
 // ---------- TYPES
 
@@ -65,6 +66,16 @@ export interface FootprintStats {
   mean: number;
   samples: number;
   waterFraction: number;
+}
+
+interface WaterEntry {
+  poly: StitchedWaterPolygon;
+  level: number;
+  depth: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
 }
 
 export interface HydrateSurfacePayload {
@@ -97,6 +108,8 @@ export class TerrainSystem {
   private gcpResiduals: number[] = [];
   private gcpXZ: Array<{ x: number; z: number }> = GROUND_CONTROL_POINTS.map((g) => lonLatToXZ(g.lon, g.lat));
   private waterPolygonTester: ((x: number, z: number) => boolean) | null = null;
+  private waterEntries: WaterEntry[] = [];
+  private waterGrid = new Map<string, WaterEntry[]>();
 
   constructor() {
     this.bounds = getWorldBoundsXZ();
@@ -209,6 +222,11 @@ export class TerrainSystem {
     return h;
   }
 
+  /**
+   * Natural ground before landmark earthworks. Land comes straight from the DEM: earlier
+   * versions carved a 48 m bank ramp and synthetic hills into the city, which read as
+   * craters and ridges that do not exist in Porto.
+   */
   private naturalHeight(x: number, z: number): number {
     const channel = sampleDouroChannel(x, z);
 
@@ -221,53 +239,105 @@ export class TerrainSystem {
       return -(1.4 + t * 5.2);
     }
 
-    if (this.waterPolygonTester?.(x, z)) {
-      return WATER_CLAMP_DEPTH_M;
-    }
-
     const rawH = this.correctedDem(x, z);
-    let demH = channel.signedDist > 140 ? Math.max(0.5, rawH) : Math.max(0.15, rawH);
-
-    const distSerra = Math.hypot(x - SERRA_PILAR_XZ.x, z - SERRA_PILAR_XZ.z);
-    if (distSerra < 95 && channel.signedDist > 22) {
-      demH = Math.max(demH, 62 * (1 - distSerra / 145));
-    }
-    const distGuindais = Math.hypot(x - GUINDAIS_XZ.x, z - GUINDAIS_XZ.z);
-    if (distGuindais < 85 && channel.signedDist > 24) {
-      demH = Math.max(demH, 54 * (1 - distGuindais / 135));
-    }
-
-    const bankDist = channel.signedDist;
-    if (channel.quayWeight > 0.2 && bankDist < 38) {
-      const quayH = 3.2;
-      if (bankDist < 22) {
-        const edge = Math.min(1, bankDist / 4.2);
-        return quayH * edge;
-      }
-      const blend = (bankDist - 22) / 16;
-      return quayH + (Math.max(quayH, demH) - quayH) * blend;
-    }
-
-    if (bankDist < 48) {
-      const t = Math.max(0, bankDist / 48);
-      const smooth = t * t * (3 - 2 * t);
-      return demH * smooth;
-    }
-
-    return demH;
+    return Math.max(LAND_MIN_HEIGHT_M, rawH);
   }
 
   public computeHeight(x: number, z: number): number {
-    if (this.waterPolygonTester?.(x, z)) {
+    const waterH = this.sampleWaterAt(x, z);
+    if (waterH !== null) {
       const clamped = this.padIndex
-        ? applyLandmarkPadsIndexed(this.padIndex, x, z, WATER_CLAMP_DEPTH_M)
-        : applyLandmarkPads(this.pads, x, z, WATER_CLAMP_DEPTH_M);
-      return Math.min(WATER_CLAMP_DEPTH_M, clamped);
+        ? applyLandmarkPadsIndexed(this.padIndex, x, z, waterH)
+        : applyLandmarkPads(this.pads, x, z, waterH);
+      return Math.min(waterH, clamped);
     }
     const nat = this.naturalHeight(x, z);
     return this.padIndex
       ? applyLandmarkPadsIndexed(this.padIndex, x, z, nat)
       : applyLandmarkPads(this.pads, x, z, nat);
+  }
+
+  private sampleWaterAt(x: number, z: number): number | null {
+    if (this.waterEntries.length > 0) {
+      const bucket = this.waterGrid.get(
+        `${Math.floor(x / WATER_INDEX_CELL_M)}_${Math.floor(z / WATER_INDEX_CELL_M)}`
+      );
+      if (bucket) {
+        const y2 = -z;
+        for (let i = 0; i < bucket.length; i++) {
+          const e = bucket[i];
+          if (x < e.minX || x > e.maxX || y2 < e.minY || y2 > e.maxY) continue;
+          if (pointInPolygonWithHoles(x, y2, e.poly.outer, e.poly.holes)) {
+            return e.level - e.depth;
+          }
+        }
+      }
+      return null;
+    }
+    if (this.waterPolygonTester?.(x, z)) return WATER_CLAMP_DEPTH_M;
+    return null;
+  }
+
+  private buildWaterGrid(entries: WaterEntry[]): void {
+    this.waterEntries = entries;
+    this.waterGrid = new Map();
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const cx0 = Math.floor(e.poly.bbox.minX / WATER_INDEX_CELL_M);
+      const cx1 = Math.floor(e.poly.bbox.maxX / WATER_INDEX_CELL_M);
+      const cy0 = Math.floor(-e.poly.bbox.maxY / WATER_INDEX_CELL_M);
+      const cy1 = Math.floor(-e.poly.bbox.minY / WATER_INDEX_CELL_M);
+      for (let cy = cy0; cy <= cy1; cy++) {
+        for (let cx = cx0; cx <= cx1; cx++) {
+          const key = `${cx}_${cy}`;
+          let bucket = this.waterGrid.get(key);
+          if (!bucket) {
+            bucket = [];
+            this.waterGrid.set(key, bucket);
+          }
+          bucket.push(e);
+        }
+      }
+    }
+  }
+
+  /**
+   * Water surface height per stitched OSM polygon. The Douro and sea sit at 0 m. Inland
+   * ponds, reservoirs and fountains take the median height of the land around them, so
+   * they become local basins instead of holes cut down to sea level.
+   */
+  public computeWaterPolygonLevels(polygons: StitchedWaterPolygon[]): Float32Array {
+    const levels = new Float32Array(polygons.length);
+    for (let i = 0; i < polygons.length; i++) {
+      const poly = polygons[i];
+      const cx = (poly.bbox.minX + poly.bbox.maxX) * 0.5;
+      const cz = -(poly.bbox.minY + poly.bbox.maxY) * 0.5;
+      let open = sampleDouroChannel(cx, cz).isWater;
+      if (!open) {
+        for (let k = 0; k < poly.outer.length && !open; k += Math.max(1, Math.floor(poly.outer.length / 12))) {
+          const p = poly.outer[k];
+          if (sampleDouroChannel(p[0], -p[1]).isWater) open = true;
+        }
+      }
+      if (open) {
+        levels[i] = 0;
+        continue;
+      }
+      const samples: number[] = [];
+      const step = Math.max(1, Math.floor(poly.outer.length / 24));
+      for (let k = 0; k < poly.outer.length; k += step) {
+        const p = poly.outer[k];
+        const h = this.naturalHeight(p[0], -p[1]);
+        if (h > LAND_MIN_HEIGHT_M) samples.push(h);
+      }
+      if (samples.length === 0) {
+        levels[i] = 0;
+        continue;
+      }
+      samples.sort((a, b) => a - b);
+      levels[i] = Math.max(LAND_MIN_HEIGHT_M + 0.25, samples[Math.floor(samples.length / 2)]);
+    }
+    return levels;
   }
 
   public async buildSurface(): Promise<void> {
@@ -301,79 +371,77 @@ export class TerrainSystem {
 
   public applyWaterPolygons(
     isPointInWaterXZ: (x: number, z: number) => boolean,
-    terrainMesh: THREE.Group | null = null
+    terrainMesh: THREE.Group | null = null,
+    polygons?: StitchedWaterPolygon[],
+    levels?: Float32Array
   ): number {
     this.waterPolygonTester = isPointInWaterXZ;
     if (!this.surface) return 0;
 
-    let clampedCount = 0;
     const cols = this.surfaceCols;
     const rows = this.surfaceRows;
-    const waterMask = new Uint8Array(cols * rows);
-    for (let r = 0; r < rows; r++) {
-      const z = this.surfaceZ0 + r * SURFACE_CELL;
-      for (let c = 0; c < cols; c++) {
-        const x = this.surfaceX0 + c * SURFACE_CELL;
-        if (isPointInWaterXZ(x, z)) {
-          const idx = r * cols + c;
-          waterMask[idx] = 1;
-          if (this.surface[idx] > WATER_CLAMP_DEPTH_M) {
-            this.surface[idx] = WATER_CLAMP_DEPTH_M;
-            clampedCount++;
+    const grid = this.surface;
+    let clampedCount = 0;
+
+    if (polygons && levels && polygons.length === levels.length) {
+      const entries: WaterEntry[] = [];
+      for (let i = 0; i < polygons.length; i++) {
+        const poly = polygons[i];
+        const level = levels[i];
+        entries.push({
+          poly,
+          level,
+          depth: level <= 0.01 ? OPEN_WATER_DEPTH_M : INLAND_WATER_DEPTH_M,
+          minX: poly.bbox.minX,
+          maxX: poly.bbox.maxX,
+          minY: poly.bbox.minY,
+          maxY: poly.bbox.maxY,
+        });
+      }
+      this.buildWaterGrid(entries);
+
+      for (let i = 0; i < entries.length; i++) {
+        const e = entries[i];
+        const target = e.level - e.depth;
+        const cMin = Math.max(0, Math.floor((e.minX - this.surfaceX0) / SURFACE_CELL));
+        const cMax = Math.min(cols - 1, Math.ceil((e.maxX - this.surfaceX0) / SURFACE_CELL));
+        const rMin = Math.max(0, Math.floor((-e.maxY - this.surfaceZ0) / SURFACE_CELL));
+        const rMax = Math.min(rows - 1, Math.ceil((-e.minY - this.surfaceZ0) / SURFACE_CELL));
+        for (let r = rMin; r <= rMax; r++) {
+          const z = this.surfaceZ0 + r * SURFACE_CELL;
+          const y2 = -z;
+          for (let c = cMin; c <= cMax; c++) {
+            const x = this.surfaceX0 + c * SURFACE_CELL;
+            if (!pointInPolygonWithHoles(x, y2, e.poly.outer, e.poly.holes)) continue;
+            const idx = r * cols + c;
+            if (grid[idx] > target) {
+              grid[idx] = target;
+              clampedCount++;
+            }
+          }
+        }
+      }
+    } else {
+      // Legacy path without polygon metadata: clamp to the sea-level river bed.
+      for (let r = 0; r < rows; r++) {
+        const z = this.surfaceZ0 + r * SURFACE_CELL;
+        for (let c = 0; c < cols; c++) {
+          const x = this.surfaceX0 + c * SURFACE_CELL;
+          if (isPointInWaterXZ(x, z)) {
+            const idx = r * cols + c;
+            if (grid[idx] > WATER_CLAMP_DEPTH_M) {
+              grid[idx] = WATER_CLAMP_DEPTH_M;
+              clampedCount++;
+            }
           }
         }
       }
     }
-    const blendedCount = this.blendWaterShore(waterMask);
 
-    if (terrainMesh && (clampedCount > 0 || blendedCount > 0)) {
+    if (terrainMesh && clampedCount > 0) {
       refreshTerrainMeshGeometry(terrainMesh, this.createSurfaceView());
     }
     return clampedCount;
-  }
-
-  private blendWaterShore(waterMask: Uint8Array): number {
-    const grid = this.surface;
-    if (!grid) return 0;
-    const cols = this.surfaceCols;
-    const rows = this.surfaceRows;
-    const R = SHORE_BLEND_CELLS;
-    const weights = new Float32Array(cols * rows);
-
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        if (!waterMask[r * cols + c]) continue;
-        for (let dr = -R; dr <= R; dr++) {
-          const rr = r + dr;
-          if (rr < 0 || rr >= rows) continue;
-          for (let dc = -R; dc <= R; dc++) {
-            const cc = c + dc;
-            if (cc < 0 || cc >= cols) continue;
-            const d = Math.max(Math.abs(dr), Math.abs(dc));
-            if (d === 0) continue;
-            const t = 1 - d / (R + 1);
-            const w = t * t * (3 - 2 * t) * 0.9;
-            const ni = rr * cols + cc;
-            if (w > weights[ni]) weights[ni] = w;
-          }
-        }
-      }
-    }
-
-    let changed = 0;
-    for (let i = 0; i < grid.length; i++) {
-      if (waterMask[i]) continue;
-      const w = weights[i];
-      if (w <= 0) continue;
-      const h = grid[i];
-      if (h <= SHORE_HEIGHT_M) continue;
-      const next = h + (SHORE_HEIGHT_M - h) * w;
-      if (next < h) {
-        grid[i] = next;
-        changed++;
-      }
-    }
-    return changed;
   }
 
   public sampleElevation(x: number, z: number): number {

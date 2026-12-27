@@ -20,7 +20,7 @@ import type * as THREE from 'three';
 import { getChunkBoundsList, type ChunkBounds } from '../geo/projection.ts';
 import { TerrainSystem } from '../world/terrain.ts';
 import { fetchOsmChunk, type NormalizedOsmChunk } from '../world/osmFetcher.ts';
-import { WaterStitcher } from '../world/osm/waterStitcher.ts';
+import { WaterStitcher, buildStitchedWaterGeometry } from '../world/osm/waterStitcher.ts';
 import {
   buildCityBuildingsBuffers,
   type CityBuildingsBufferResult,
@@ -138,11 +138,13 @@ async function fetchQueueAndRebuild(queue: ChunkBounds[], origin: string, lowPow
     stitcher.ingestChunk(chunkList[i]);
   }
   const waterResult = stitcher.finalize();
-  terrain.applyWaterPolygons(waterResult.isPointInWaterXZ, null);
+  const waterLevels = terrain.computeWaterPolygonLevels(waterResult.polygons);
+  terrain.applyWaterPolygons(waterResult.isPointInWaterXZ, null, waterResult.polygons, waterLevels);
+  const waterGeometry = buildStitchedWaterGeometry(waterResult.polygons, (_p, i) => waterLevels[i]);
 
   let waterBuffers: RawGeometryBuffers | null = null;
-  if (waterResult.geometry) {
-    const g = waterResult.geometry;
+  if (waterGeometry.geometry) {
+    const g = waterGeometry.geometry;
     waterBuffers = {
       pos: (g.getAttribute('position') as THREE.BufferAttribute).array as Float32Array,
       norm: (g.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array,
@@ -180,6 +182,17 @@ async function fetchQueueAndRebuild(queue: ChunkBounds[], origin: string, lowPow
   }
   for (const s of roadsAndParks.sectors) {
     collectTransferables([s.asphalt, s.calcada, s.walls, s.parks], transfer);
+  }
+  const tr = roadsAndParks.traffic;
+  if (tr) {
+    transfer.push(
+      tr.edgePaths.buffer,
+      tr.edgeOffsets.buffer,
+      tr.edgeMeta.buffer,
+      tr.nodes.buffer,
+      tr.nodeOutgoingOffsets.buffer,
+      tr.nodeOutgoingEdges.buffer
+    );
   }
   if (roadsAndParks.treeData.length > 0) {
     transfer.push(roadsAndParks.treeData.buffer);

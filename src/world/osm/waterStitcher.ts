@@ -173,6 +173,81 @@ function closeBoundaryOpenSegments(
 
 // ---------- PUBLIC API / EXPORTS
 
+export interface StitchedWaterGeometryResult {
+  geometry: THREE.BufferGeometry | null;
+  trianglesCount: number;
+  skippedDegenerate: number;
+}
+
+/**
+ * Triangulates stitched water polygons into one mesh. Each polygon gets its own water level,
+ * so inland ponds stay on their hillside instead of being flattened to sea level.
+ */
+export function buildStitchedWaterGeometry(
+  polygons: StitchedWaterPolygon[],
+  levelFor: (poly: StitchedWaterPolygon, index: number) => number
+): StitchedWaterGeometryResult {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const uvScale = 1 / WATER_UV_METERS;
+  let trianglesCount = 0;
+  let skippedDegenerate = 0;
+
+  for (let p = 0; p < polygons.length; p++) {
+    const poly = polygons[p];
+    const level = levelFor(poly, p);
+    const contour = poly.outer.map(([x, y]) => new THREE.Vector2(x, y));
+    const holeVecs = poly.holes.map((h) => h.map(([x, y]) => new THREE.Vector2(x, y)));
+    const flatVerts = [poly.outer, ...poly.holes].flat();
+
+    let tris: number[][];
+    try {
+      tris = THREE.ShapeUtils.triangulateShape(contour, holeVecs);
+    } catch {
+      skippedDegenerate++;
+      continue;
+    }
+
+    for (let t = 0; t < tris.length; t++) {
+      const [i0, i1, i2] = tris[t];
+      const v0 = flatVerts[i0];
+      const v1 = flatVerts[i1];
+      const v2 = flatVerts[i2];
+      if (!v0 || !v1 || !v2) {
+        skippedDegenerate++;
+        continue;
+      }
+      const cross2d = (v1[0] - v0[0]) * (v2[1] - v0[1]) - (v1[1] - v0[1]) * (v2[0] - v0[0]);
+      if (Math.abs(cross2d) < 1e-4) {
+        skippedDegenerate++;
+        continue;
+      }
+
+      // Convert 2D CCW (x, y = -z) into 3D counter-clockwise upward-facing (x, level, -y)
+      const a = v0;
+      const b = cross2d > 0 ? v1 : v2;
+      const c = cross2d > 0 ? v2 : v1;
+
+      positions.push(a[0], level, -a[1], b[0], level, -b[1], c[0], level, -c[1]);
+      normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+      uvs.push(a[0] * uvScale, -a[1] * uvScale, b[0] * uvScale, -b[1] * uvScale, c[0] * uvScale, -c[1] * uvScale);
+      trianglesCount++;
+    }
+  }
+
+  let geometry: THREE.BufferGeometry | null = null;
+  if (positions.length > 0) {
+    geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.computeBoundingSphere();
+  }
+
+  return { geometry, trianglesCount, skippedDegenerate };
+}
+
 export class WaterStitcher {
   private relations = new Map<string, RelationAccumulator>();
   private standaloneWays = new Map<number, OsmWater>();
@@ -297,62 +372,10 @@ export class WaterStitcher {
       });
     }
 
-    const positions: number[] = [];
-    const normals: number[] = [];
-    const uvs: number[] = [];
-    const uvScale = 1 / WATER_UV_METERS;
-    let trianglesCount = 0;
-    let skippedDegenerate = 0;
-
-    for (let p = 0; p < polygons.length; p++) {
-      const poly = polygons[p];
-      const contour = poly.outer.map(([x, y]) => new THREE.Vector2(x, y));
-      const holeVecs = poly.holes.map((h) => h.map(([x, y]) => new THREE.Vector2(x, y)));
-      const flatVerts = [poly.outer, ...poly.holes].flat();
-
-      let tris: number[][];
-      try {
-        tris = THREE.ShapeUtils.triangulateShape(contour, holeVecs);
-      } catch {
-        skippedDegenerate++;
-        continue;
-      }
-
-      for (let t = 0; t < tris.length; t++) {
-        const [i0, i1, i2] = tris[t];
-        const v0 = flatVerts[i0];
-        const v1 = flatVerts[i1];
-        const v2 = flatVerts[i2];
-        if (!v0 || !v1 || !v2) {
-          skippedDegenerate++;
-          continue;
-        }
-        const cross2d = (v1[0] - v0[0]) * (v2[1] - v0[1]) - (v1[1] - v0[1]) * (v2[0] - v0[0]);
-        if (Math.abs(cross2d) < 1e-4) {
-          skippedDegenerate++;
-          continue;
-        }
-
-        // Convert 2D CCW (x, y = -z) into 3D counter-clockwise upward-facing (x, 0, -y)
-        const a = v0;
-        const b = cross2d > 0 ? v1 : v2;
-        const c = cross2d > 0 ? v2 : v1;
-
-        positions.push(a[0], 0, -a[1], b[0], 0, -b[1], c[0], 0, -c[1]);
-        normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
-        uvs.push(a[0] * uvScale, -a[1] * uvScale, b[0] * uvScale, -b[1] * uvScale, c[0] * uvScale, -c[1] * uvScale);
-        trianglesCount++;
-      }
-    }
-
-    let geometry: THREE.BufferGeometry | null = null;
-    if (positions.length > 0) {
-      geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-      geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      geometry.computeBoundingSphere();
-    }
+    const geo = buildStitchedWaterGeometry(polygons, () => 0);
+    const geometry = geo.geometry;
+    const trianglesCount = geo.trianglesCount;
+    const skippedDegenerate = geo.skippedDegenerate;
 
     const grid = new Map<string, StitchedWaterPolygon[]>();
     for (let i = 0; i < polygons.length; i++) {

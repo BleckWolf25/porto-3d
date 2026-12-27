@@ -186,10 +186,6 @@ function emitPreparedBuildingsToSectors(
       duplicateCounter.count++;
       continue;
     }
-    if (spatialDedupe.hasSubstantialOverlap(b)) {
-      duplicateCounter.count++;
-      continue;
-    }
     filteredBuildings.push(b);
   }
 
@@ -262,6 +258,10 @@ function emitPreparedBuildingsToSectors(
         }
       }
     } else {
+      if (spatialDedupe.hasSubstantialOverlap(entry)) {
+        duplicateCounter.count++;
+        continue;
+      }
       spatialDedupe.registerBuiltShell(entry, eaveY);
     }
 
@@ -346,13 +346,14 @@ export function assembleBuildingSectorsFromBuffers(
 ): BuildingsChunkResult {
   const group = new THREE.Group();
   for (const sec of result.sectors) {
+    const suffix = sec.sectorKey === 'all' ? '' : `-${sec.sectorKey}`;
     const specs: Array<[RawGeometryBuffers | null, THREE.Material, string, boolean]> = [
-      [sec.foundations, materials.osmFoundationGranite, `osm-foundations-${sec.sectorKey}`, false],
-      [sec.plinths, materials.osmPlinthGranite, `osm-plinths-${sec.sectorKey}`, false],
-      [sec.historic, materials.osmFacadeHistoric, `osm-historic-${sec.sectorKey}`, true],
-      [sec.azulejo, materials.osmFacadeAzulejo, `osm-azulejo-${sec.sectorKey}`, true],
-      [sec.modern, materials.osmFacadeModern, `osm-modern-${sec.sectorKey}`, true],
-      [sec.roofs, materials.buildingRoofs, `osm-roofs-${sec.sectorKey}`, true],
+      [sec.foundations, materials.osmFoundationGranite, `osm-foundations${suffix}`, false],
+      [sec.plinths, materials.osmPlinthGranite, `osm-plinths${suffix}`, false],
+      [sec.historic, materials.osmFacadeHistoric, `osm-historic${suffix}`, true],
+      [sec.azulejo, materials.osmFacadeAzulejo, `osm-azulejo${suffix}`, true],
+      [sec.modern, materials.osmFacadeModern, `osm-modern${suffix}`, true],
+      [sec.roofs, materials.buildingRoofs, `osm-roofs${suffix}`, true],
     ];
     for (const [raw, mat, name, castShadow] of specs) {
       if (!raw) continue;
@@ -399,7 +400,8 @@ export async function buildCityBuildingsBuffers(
   chunks: NormalizedOsmChunk[],
   terrain: TerrainSystem,
   onYield?: () => Promise<void>,
-  lite = false
+  lite = false,
+  sectorized = true
 ): Promise<CityBuildingsBufferResult> {
   const seenIds = new Set<string>();
   const consumedOutlineWayIds = new Set<number>();
@@ -433,7 +435,7 @@ export async function buildCityBuildingsBuffers(
     terrain,
     spatialDedupe,
     duplicateCounter,
-    true,
+    sectorized,
     lite
   );
 }
@@ -445,6 +447,6 @@ export async function buildMergedCityBuildings(
   onYield?: () => Promise<void>,
   lite = false
 ): Promise<BuildingsChunkResult> {
-  const bufRes = await buildCityBuildingsBuffers(chunks, terrain, onYield, lite);
+  const bufRes = await buildCityBuildingsBuffers(chunks, terrain, onYield, lite, false);
   return assembleBuildingSectorsFromBuffers(bufRes, materials);
 }

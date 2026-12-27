@@ -23,7 +23,7 @@ import { TerrainSystem } from './terrain.ts';
 import type { CityMaterials } from './materials.ts';
 import { attachOsmWaterGeometry, createDouroRiverGroup } from './river.ts';
 import { fetchOsmChunk, type NormalizedOsmChunk } from './osmFetcher.ts';
-import { WaterStitcher } from './osm/waterStitcher.ts';
+import { WaterStitcher, buildStitchedWaterGeometry } from './osm/waterStitcher.ts';
 import {
   assembleBuildingSectorsFromBuffers,
   buildMergedCityBuildings,
@@ -213,8 +213,10 @@ export function startCityWorldLoader(callbacks: CityLoaderCallbacks): CityLoader
       const stitcher = new WaterStitcher();
       for (let i = 0; i < chunkList.length; i++) stitcher.ingestChunk(chunkList[i]);
       const waterResult = stitcher.finalize();
-      attachOsmWaterGeometry(rGroup, waterResult.geometry, materials.riverWater);
-      t.applyWaterPolygons(waterResult.isPointInWaterXZ, tMesh);
+      const waterLevels = t.computeWaterPolygonLevels(waterResult.polygons);
+      const waterGeometry = buildStitchedWaterGeometry(waterResult.polygons, (_p, i) => waterLevels[i]);
+      attachOsmWaterGeometry(rGroup, waterGeometry.geometry, materials.riverWater);
+      t.applyWaterPolygons(waterResult.isPointInWaterXZ, tMesh, waterResult.polygons, waterLevels);
       await yieldFrame();
       if (destroyed) return;
 

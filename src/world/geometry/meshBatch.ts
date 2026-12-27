@@ -354,17 +354,281 @@ export class RibbonArrays {
       const skirtColor = color.clone().multiplyScalar(0.84);
       const dropL0 = Math.min(y0 - 0.12, hL0 - 0.55);
       const dropL1 = Math.min(y1 - 0.12, hL1 - 0.55);
-      if (y0 - hL0 > 0.35 || y1 - hL1 > 0.35) {
+      if (y0 - hL0 > 0.7 || y1 - hL1 > 0.7) {
         this.pushTriangleWithNormal(ax, dropL0, az, dxp, dropL1, dzp, dxp, y1, dzp, 0, 0, vLen, 0, vLen, 1, skirtColor, false);
         this.pushTriangleWithNormal(ax, dropL0, az, dxp, y1, dzp, ax, y0, az, 0, 0, vLen, 1, 0, 1, skirtColor, false);
       }
 
       const dropR0 = Math.min(y0 - 0.12, hR0 - 0.55);
       const dropR1 = Math.min(y1 - 0.12, hR1 - 0.55);
-      if (y0 - hR0 > 0.35 || y1 - hR1 > 0.35) {
+      if (y0 - hR0 > 0.7 || y1 - hR1 > 0.7) {
         this.pushTriangleWithNormal(bx, y0, bz, cx, y1, cz, cx, dropR1, cz, 0, 1, vLen, 1, vLen, 0, skirtColor, false);
         this.pushTriangleWithNormal(bx, y0, bz, cx, dropR1, cz, bx, dropR0, bz, 0, 1, vLen, 0, 0, 0, skirtColor, false);
       }
+    }
+  }
+
+  /** Emits a vertical quad, visible from both sides. */
+  private pushDoubleQuad(
+    ax: number, ay: number, az: number,
+    bx: number, by: number, bz: number,
+    cx: number, cy: number, cz: number,
+    dx: number, dy: number, dz: number,
+    color: THREE.Color
+  ): void {
+    this.pushTriangleWithNormal(ax, ay, az, bx, by, bz, cx, cy, cz, 0, 0, 1, 0, 1, 1, color, false);
+    this.pushTriangleWithNormal(ax, ay, az, cx, cy, cz, dx, dy, dz, 0, 0, 1, 1, 0, 1, color, false);
+    this.pushTriangleWithNormal(ax, ay, az, cx, cy, cz, bx, by, bz, 0, 0, 1, 0, 1, 1, color, false);
+    this.pushTriangleWithNormal(ax, ay, az, dx, dy, dz, cx, cy, cz, 0, 0, 1, 0, 1, 1, color, false);
+  }
+
+  /** Bridge deck: top lane surface, underside, fascia and low parapets. No terrain skirts. */
+  public addBridgeDeckSegment(
+    p0: Point3D,
+    p1: Point3D,
+    halfW: number,
+    lift: number,
+    thickness: number,
+    color: THREE.Color,
+    sidewalk: number
+  ): void {
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.2) return;
+    const nx = -dz / len;
+    const nz = dx / len;
+    const y0 = p0.y + lift;
+    const y1 = p1.y + lift;
+    const bot0 = y0 - thickness;
+    const bot1 = y1 - thickness;
+
+    const l0x = p0.x + nx * halfW;
+    const l0z = p0.z + nz * halfW;
+    const r0x = p0.x - nx * halfW;
+    const r0z = p0.z - nz * halfW;
+    const l1x = p1.x + nx * halfW;
+    const l1z = p1.z + nz * halfW;
+    const r1x = p1.x - nx * halfW;
+    const r1z = p1.z - nz * halfW;
+
+    // Carriageway and underside
+    this.pushTriangleWithNormal(l0x, y0, l0z, r0x, y0, r0z, r1x, y1, r1z, 0, 0, 1, 0, 1, 1, color, true);
+    this.pushTriangleWithNormal(l0x, y0, l0z, r1x, y1, r1z, l1x, y1, l1z, 0, 0, 1, 1, 0, 1, color, true);
+    const under = color.clone().multiplyScalar(0.72);
+    this.pushTriangleWithNormal(l0x, bot0, l0z, r0x, bot0, r0z, r1x, bot1, r1z, 0, 0, 1, 0, 1, 1, under, false);
+    this.pushTriangleWithNormal(l0x, bot0, l0z, r1x, bot1, r1z, l1x, bot1, l1z, 0, 0, 1, 1, 0, 1, under, false);
+
+    // Fascia sides
+    const side = color.clone().multiplyScalar(0.82);
+    this.pushDoubleQuad(l0x, bot0, l0z, l0x, y0, l0z, l1x, y1, l1z, l1x, bot1, l1z, side);
+    this.pushDoubleQuad(r0x, bot0, r0z, r0x, y0, r0z, r1x, y1, r1z, r1x, bot1, r1z, side);
+
+    // Parapets: outer face plus top cap, both sides
+    const parapetH = 0.85;
+    const parapetW = 0.28;
+    const parapetColor = color.clone().lerp(new THREE.Color('#c9c2b6'), 0.45);
+    for (const s of [1, -1]) {
+      const ix0 = p0.x + nx * halfW * s;
+      const iz0 = p0.z + nz * halfW * s;
+      const ix1 = p1.x + nx * halfW * s;
+      const iz1 = p1.z + nz * halfW * s;
+      const ox0 = p0.x + nx * (halfW + parapetW) * s;
+      const oz0 = p0.z + nz * (halfW + parapetW) * s;
+      const ox1 = p1.x + nx * (halfW + parapetW) * s;
+      const oz1 = p1.z + nz * (halfW + parapetW) * s;
+      const top0 = y0 + parapetH;
+      const top1 = y1 + parapetH;
+      this.pushDoubleQuad(ox0, y0, oz0, ox1, y1, oz1, ox1, top1, oz1, ox0, top0, oz0, parapetColor);
+      this.pushTriangleWithNormal(ox0, top0, oz0, ix0, top0, iz0, ix1, top1, iz1, 0, 0, 1, 0, 1, 1, parapetColor, true);
+    }
+
+    // Sidewalk on the deck (between carriageway edge and parapet)
+    if (sidewalk > 0.2) {
+      const swTop = y0 + 0.14;
+      const swTop1 = y1 + 0.14;
+      const swColor = new THREE.Color('#b7b0a4');
+      for (const s of [1, -1]) {
+        const ix0 = p0.x + nx * halfW * s;
+        const iz0 = p0.z + nz * halfW * s;
+        const ix1 = p1.x + nx * halfW * s;
+        const iz1 = p1.z + nz * halfW * s;
+        const w = Math.min(sidewalk, 2.2);
+        const ox0 = p0.x + nx * (halfW + w) * s;
+        const oz0 = p0.z + nz * (halfW + w) * s;
+        const ox1 = p1.x + nx * (halfW + w) * s;
+        const oz1 = p1.z + nz * (halfW + w) * s;
+        this.pushTriangleWithNormal(ix0, swTop, iz0, ox0, swTop, oz0, ox1, swTop1, oz1, 0, 0, 1, 0, 1, 1, swColor, true);
+        this.pushTriangleWithNormal(ix0, swTop, iz0, ox1, swTop1, oz1, ix1, swTop1, iz1, 0, 0, 1, 1, 0, 1, swColor, true);
+      }
+    }
+  }
+
+  /** Raised sidewalk strip along one side of a road, with a curb drop to the asphalt. */
+  public addSidewalkSegment(
+    p0: Point3D,
+    p1: Point3D,
+    innerHalfW: number,
+    outerHalfW: number,
+    lift: number,
+    curbH: number,
+    color: THREE.Color,
+    side: 1 | -1
+  ): void {
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.2) return;
+    const nx = (-dz / len) * side;
+    const nz = (dx / len) * side;
+    const roadY0 = p0.y + lift;
+    const roadY1 = p1.y + lift;
+    const topY0 = roadY0 + curbH;
+    const topY1 = roadY1 + curbH;
+
+    const i0x = p0.x + nx * innerHalfW;
+    const i0z = p0.z + nz * innerHalfW;
+    const i1x = p1.x + nx * innerHalfW;
+    const i1z = p1.z + nz * innerHalfW;
+    const o0x = p0.x + nx * outerHalfW;
+    const o0z = p0.z + nz * outerHalfW;
+    const o1x = p1.x + nx * outerHalfW;
+    const o1z = p1.z + nz * outerHalfW;
+
+    void roadY0;
+    void roadY1;
+    this.pushTriangleWithNormal(i0x, topY0, i0z, o0x, topY0, o0z, o1x, topY1, o1z, 0, 0, 1, 0, 1, 1, color, true);
+    this.pushTriangleWithNormal(i0x, topY0, i0z, o1x, topY1, o1z, i1x, topY1, i1z, 0, 0, 1, 1, 0, 1, color, true);
+  }
+
+  /** Flat disc for junction patches and roundabout interiors. */
+  public addFlatDisc(
+    cx: number,
+    cz: number,
+    y: number,
+    radius: number,
+    color: THREE.Color,
+    segments = 12
+  ): void {
+    for (let i = 0; i < segments; i++) {
+      const a0 = (i / segments) * Math.PI * 2;
+      const a1 = ((i + 1) / segments) * Math.PI * 2;
+      const x0 = cx + Math.cos(a0) * radius;
+      const z0 = cz + Math.sin(a0) * radius;
+      const x1 = cx + Math.cos(a1) * radius;
+      const z1 = cz + Math.sin(a1) * radius;
+      this.pushTriangleWithNormal(cx, y, cz, x0, y, z0, x1, y, z1, 0, 0, 1, 0, 1, 1, color, true);
+    }
+  }
+
+  /** Dashed centre line along a segment. Returns the updated dash phase. */
+  public addDashSegment(
+    p0: Point3D,
+    p1: Point3D,
+    y0: number,
+    y1: number,
+    halfWidth: number,
+    color: THREE.Color,
+    dashLen: number,
+    gapLen: number,
+    phase: number
+  ): number {
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.2) return phase;
+    const nx = -dz / len;
+    const nz = dx / len;
+    const period = dashLen + gapLen;
+    const slope = (y1 - y0) / len;
+    let s = -phase;
+    while (s < len) {
+      const a = Math.max(0, s);
+      const b = Math.min(len, s + dashLen);
+      if (b - a > 0.2) {
+        const ax = p0.x + (dx * a) / len;
+        const az = p0.z + (dz * a) / len;
+        const bx = p0.x + (dx * b) / len;
+        const bz = p0.z + (dz * b) / len;
+        const ay = y0 + slope * a + 0.03;
+        const by = y0 + slope * b + 0.03;
+        this.pushTriangleWithNormal(
+          ax + nx * halfWidth, ay, az + nz * halfWidth,
+          ax - nx * halfWidth, ay, az - nz * halfWidth,
+          bx - nx * halfWidth, by, bz - nz * halfWidth,
+          0, 0, 1, 0, 1, 1, color, true
+        );
+        this.pushTriangleWithNormal(
+          ax + nx * halfWidth, ay, az + nz * halfWidth,
+          bx - nx * halfWidth, by, bz - nz * halfWidth,
+          bx + nx * halfWidth, by, bz + nz * halfWidth,
+          0, 0, 1, 1, 0, 1, color, true
+        );
+      }
+      s += period;
+    }
+    phase = (phase + len) % period;
+    return phase;
+  }
+
+  /** Stair street: treads and risers along the segment. */
+  public addStepSegment(p0: Point3D, p1: Point3D, halfW: number, color: THREE.Color): void {
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.1) return;
+    const nx = -dz / len;
+    const nz = dx / len;
+    const dy = p1.y - p0.y;
+    const steps = Math.max(1, Math.min(64, Math.round(Math.abs(dy) / 0.19)));
+    for (let k = 0; k < steps; k++) {
+      const t0 = k / steps;
+      const t1 = (k + 1) / steps;
+      const x0 = p0.x + dx * t0;
+      const z0 = p0.z + dz * t0;
+      const x1 = p0.x + dx * t1;
+      const z1 = p0.z + dz * t1;
+      const yPrev = p0.y + dy * t0;
+      const yNext = p0.y + dy * t1;
+      const treadY = yNext;
+      this.pushTriangleWithNormal(
+        x0 + nx * halfW, treadY, z0 + nz * halfW,
+        x1 + nx * halfW, treadY, z1 + nz * halfW,
+        x1 - nx * halfW, treadY, z1 - nz * halfW,
+        0, 0, 1, 0, 1, 1, color, true
+      );
+      this.pushTriangleWithNormal(
+        x0 + nx * halfW, treadY, z0 + nz * halfW,
+        x1 - nx * halfW, treadY, z1 - nz * halfW,
+        x0 - nx * halfW, treadY, z0 - nz * halfW,
+        0, 0, 1, 1, 0, 1, color, true
+      );
+      if (Math.abs(dy) > 0.05) {
+        const riserColor = color.clone().multiplyScalar(0.9);
+        this.pushDoubleQuad(
+          x0 + nx * halfW, yPrev, z0 + nz * halfW,
+          x0 - nx * halfW, yPrev, z0 - nz * halfW,
+          x0 - nx * halfW, treadY, z0 - nz * halfW,
+          x0 + nx * halfW, treadY, z0 + nz * halfW,
+          riserColor
+        );
+      }
+    }
+  }
+
+  /** Vertical pier or abutment box between two elevations. */
+  public addPier(cx: number, cz: number, bottomY: number, topY: number, halfW: number, color: THREE.Color): void {
+    if (topY - bottomY < 0.5) return;
+    const corners: Array<[number, number]> = [
+      [cx - halfW, cz - halfW],
+      [cx + halfW, cz - halfW],
+      [cx + halfW, cz + halfW],
+      [cx - halfW, cz + halfW],
+    ];
+    for (let i = 0; i < 4; i++) {
+      const a = corners[i];
+      const b = corners[(i + 1) % 4];
+      this.pushDoubleQuad(a[0], bottomY, a[1], b[0], bottomY, b[1], b[0], topY, b[1], a[0], topY, a[1], color);
     }
   }
 

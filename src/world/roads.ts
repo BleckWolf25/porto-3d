@@ -1,20 +1,21 @@
 /**
  * @file roads.ts
  *
- * @version 2.3.0
+ * @version 3.0.0
  * @author BleckWolf25
  * @license MIT
  *
- * @summary Terrain-conformed road/rail ribbons and road-subtracted park/beach/plaza generation.
+ * @summary Connected road/rail/track network, bridge decks, junctions, and park/plaza generation.
  *
  * @description
- * Generates 6 m terrain-conformed road ribbons, builds a spatial road corridor index across all
- * tiles, bisects park polygons into terrain-conforming triangles, routes road/park meshes and
- * instanced trees into a 4x3 spatial sector grid for Three.js frustum culling, and exports pure
- * transferable buffer builders for Web Worker offloading.
+ * Builds one connected road, track, stair, tram and metro network with shared node heights,
+ * grade-limited profiles, sidewalks, dashed markings, intersection patches, bridge decks with
+ * piers, and hand-modeled Douro bridge clipping. Also subtracts road corridors from park and
+ * plaza polygons, emits terrain-conforming lawns and trees, and exports pure transferable
+ * buffer builders plus a compact traffic network for future vehicles and trains.
  *
  * @since 09/12/2026
- * @updated 26/12/2026
+ * @updated 27/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -35,6 +36,7 @@ import {
   type Point3D,
   type RawGeometryBuffers,
 } from './geometry/meshBatch.ts';
+import { isInsideBridgeDeckEnvelope } from '../landmarks/landmarkRegistry.ts';
 import type { CityMaterials } from './materials.ts';
 import type {
   NormalizedOsmChunk,
@@ -46,62 +48,21 @@ import type {
   OsmWall,
 } from './osmFetcher.ts';
 import type { TerrainSystem } from './terrain.ts';
+import { buildRoadNetwork, type NetworkEdge, type TrafficNetworkBuffer } from './roads/network.ts';
 
 // ---------- CONSTANTS
 
 const SECTOR_COLS = 4;
 const SECTOR_ROWS = 3;
 const ROAD_GRID_CELL_M = 40;
-const PARK_MAX_EDGE_M = 8.5;
-const PARK_NEAR_ROAD_MAX_EDGE_M = 4.4;
+const PARK_MAX_EDGE_M = 20;
+const PARK_NEAR_ROAD_MAX_EDGE_M = 10;
 const PARK_SURFACE_LIFT_M = 0.06;
 const PLAZA_SURFACE_LIFT_M = 0.20;
 const MAX_GLOBAL_TREES = 6500;
-const ROAD_SUBDIVIDE_M = 6.0;
-const ROAD_CLEARANCE_M = 0.12;
-
-interface RoadSpec {
-  width: number;
-  color: string;
-  lift: number;
-  isCalcada?: boolean;
-}
-
-const ROAD_MAX_GRADE: Record<string, number> = {
-  motorway: 0.08,
-  motorway_link: 0.1,
-  trunk: 0.09,
-  trunk_link: 0.1,
-  primary: 0.1,
-  primary_link: 0.12,
-  secondary: 0.12,
-  secondary_link: 0.14,
-  tertiary: 0.14,
-  tertiary_link: 0.15,
-  residential: 0.16,
-  unclassified: 0.16,
-  living_street: 0.18,
-  pedestrian: 0.18,
-  service: 0.2,
-};
-
-const ROAD_SPECS: Record<string, RoadSpec> = {
-  motorway: { width: 14, color: '#272b30', lift: 0.50 },
-  motorway_link: { width: 8.5, color: '#2b2f35', lift: 0.46 },
-  trunk: { width: 12, color: '#2b2f35', lift: 0.48 },
-  trunk_link: { width: 8.0, color: '#30343b', lift: 0.44 },
-  primary: { width: 10.5, color: '#30343b', lift: 0.44 },
-  primary_link: { width: 7.4, color: '#343940', lift: 0.40 },
-  secondary: { width: 8.5, color: '#353a42', lift: 0.40 },
-  secondary_link: { width: 6.5, color: '#3a3f47', lift: 0.38 },
-  tertiary: { width: 7.2, color: '#3c4149', lift: 0.36 },
-  tertiary_link: { width: 6.0, color: '#40454d', lift: 0.34 },
-  residential: { width: 5.8, color: '#464b52', lift: 0.32 },
-  unclassified: { width: 5.5, color: '#494e56', lift: 0.30 },
-  living_street: { width: 5.2, color: '#8f8779', lift: 0.30, isCalcada: true },
-  pedestrian: { width: 6.4, color: '#9c9486', lift: 0.32, isCalcada: true },
-  service: { width: 3.8, color: '#4f545b', lift: 0.26 },
-};
+const SIDEWALK_CURB_H_M = 0.14;
+const MARKING_COLOR = '#d8d4c8';
+const PIER_SPACING_M = 28;
 
 // ---------- TYPES
 
@@ -123,8 +84,16 @@ export interface RoadsAndParksSectorBuffers {
 export interface RoadsAndParksBufferResult {
   sectors: RoadsAndParksSectorBuffers[];
   treeData: Float32Array;
+  traffic: TrafficNetworkBuffer;
   roadsCount: number;
   parksCount: number;
+  networkStats: {
+    edges: number;
+    nodes: number;
+    bridges: number;
+    tunnels: number;
+    junctions: number;
+  };
 }
 
 interface SectorRibbonBatches {
@@ -144,6 +113,17 @@ interface IndexedRoadSegment {
   maxX: number;
   minZ: number;
   maxZ: number;
+}
+
+interface NodePatchCandidate {
+  halfW: number;
+  lift: number;
+  color: string;
+  kind: 'road' | 'rail';
+  material: string;
+  bridge: boolean;
+  nodeId: number;
+  y: number;
 }
 
 class RoadCorridorIndex {
@@ -219,93 +199,6 @@ function getSectorKey(x: number, z: number): string {
   const c = Math.max(0, Math.min(SECTOR_COLS - 1, Math.floor(((x - b.minX) / b.width) * SECTOR_COLS)));
   const r = Math.max(0, Math.min(SECTOR_ROWS - 1, Math.floor(((z - b.minZ) / b.depth) * SECTOR_ROWS)));
   return `${c}_${r}`;
-}
-
-function subdividePolylineXZ(
-  coordsLonLat: Array<[number, number]>,
-  terrain: TerrainSystem,
-  maxSegLen = ROAD_SUBDIVIDE_M
-): Point3D[] {
-  const out: Point3D[] = [];
-  for (let i = 0; i < coordsLonLat.length; i++) {
-    const p = lonLatToXZ(coordsLonLat[i][0], coordsLonLat[i][1]);
-    if (i > 0) {
-      const prev = out[out.length - 1];
-      const dist = Math.hypot(p.x - prev.x, p.z - prev.z);
-      const steps = Math.min(512, Math.max(0, Math.ceil(dist / maxSegLen) - 1));
-      for (let s = 1; s <= steps; s++) {
-        const t = s / (steps + 1);
-        const sx = prev.x + (p.x - prev.x) * t;
-        const sz = prev.z + (p.z - prev.z) * t;
-        out.push({ x: sx, y: terrain.sampleElevation(sx, sz), z: sz });
-      }
-    }
-    out.push({ x: p.x, y: terrain.sampleElevation(p.x, p.z), z: p.z });
-  }
-  return out;
-}
-
-function prepareRoadProfile(
-  coordsLonLat: Array<[number, number]>,
-  terrain: TerrainSystem,
-  halfW: number,
-  maxGrade: number,
-  maxSegLen = ROAD_SUBDIVIDE_M
-): Point3D[] {
-  const pts = subdividePolylineXZ(coordsLonLat, terrain, maxSegLen);
-  const n = pts.length;
-  if (n < 3) return pts;
-
-  const sample = (x: number, z: number): number => terrain.sampleElevation(x, z);
-  const raw = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const p = pts[i];
-    raw[i] = Math.max(
-      sample(p.x, p.z),
-      sample(p.x + halfW, p.z),
-      sample(p.x - halfW, p.z),
-      sample(p.x, p.z + halfW),
-      sample(p.x, p.z - halfW)
-    );
-  }
-
-  // Moving average over about +-12 m to absorb the 8 m terrain grid steps.
-  const smooth = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    let sum = 0;
-    let wSum = 0;
-    for (let k = -2; k <= 2; k++) {
-      const j = Math.max(0, Math.min(n - 1, i + k));
-      const w = 1 - Math.abs(k) / 3;
-      sum += raw[j] * w;
-      wSum += w;
-    }
-    smooth[i] = sum / wSum;
-  }
-  smooth[0] = raw[0];
-  smooth[n - 1] = raw[n - 1];
-
-  // Grade limiter: clamp the height change between neighbours, keeping both ends fixed so
-  // ways that meet at a node still share the same height.
-  for (let pass = 0; pass < 3; pass++) {
-    for (let i = 1; i < n - 1; i++) {
-      const ds = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
-      const lim = maxGrade * ds;
-      smooth[i] = Math.max(smooth[i - 1] - lim, Math.min(smooth[i - 1] + lim, smooth[i]));
-    }
-    for (let i = n - 2; i >= 1; i--) {
-      const ds = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
-      const lim = maxGrade * ds;
-      smooth[i] = Math.max(smooth[i + 1] - lim, Math.min(smooth[i + 1] + lim, smooth[i]));
-    }
-  }
-
-  for (let i = 0; i < n; i++) {
-    // Never place the deck below the local terrain, plus a small clearance so terrain between
-    // two profile points cannot poke through the road.
-    pts[i].y = Math.max(smooth[i], raw[i]) + ROAD_CLEARANCE_M;
-  }
-  return pts;
 }
 
 function longestEdgeLength2D(a: Point2D, b: Point2D, c: Point2D): { maxLen: number; edge: 0 | 1 | 2 } {
@@ -504,6 +397,182 @@ function emitSurfacePolygon(
   return true;
 }
 
+function emitNetwork(
+  edges: NetworkEdge[],
+  nodes: Array<{ id: number; x: number; z: number; y: number; degree: number }>,
+  terrain: TerrainSystem,
+  roadIndex: RoadCorridorIndex,
+  getSector: (x: number, z: number) => SectorRibbonBatches,
+  lite: boolean,
+  tmpColor: THREE.Color
+): number {
+  const sampleElev = (x: number, z: number): number => terrain.sampleElevation(x, z);
+  const markingColor = new THREE.Color(MARKING_COLOR);
+  const patchCandidates: NodePatchCandidate[] = [];
+  let emitted = 0;
+
+  for (let e = 0; e < edges.length; e++) {
+    const edge = edges[e];
+    if (edge.tunnel) continue;
+    const count = edge.y.length;
+    if (count < 2) continue;
+
+    // Collect the points once per edge as Point3D-like objects.
+    const pts: Point3D[] = new Array(count);
+    for (let i = 0; i < count; i++) {
+      pts[i] = { x: edge.xz[i * 2], y: edge.y[i], z: edge.xz[i * 2 + 1] };
+    }
+
+    tmpColor.set(edge.color);
+    const isSteps = edge.kind === 'road' && edge.cls === 'steps';
+    const useCalcadaBatch = edge.material === 'calcada';
+    let dashPhase = 0;
+
+    for (let i = 0; i < count - 1; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      const mx = (p0.x + p1.x) * 0.5;
+      const mz = (p0.z + p1.z) * 0.5;
+      const clipepdBridge =
+        edge.bridge &&
+        (isInsideBridgeDeckEnvelope(p0.x, p0.z) ||
+          isInsideBridgeDeckEnvelope(p1.x, p1.z) ||
+          isInsideBridgeDeckEnvelope(mx, mz));
+      if (clipepdBridge) continue;
+
+      const sec = getSector(mx, mz);
+      const target = useCalcadaBatch ? sec.calcada : sec.asphalt;
+
+      if (!edge.bridge) {
+        roadIndex.addSegment(p0.x, p0.z, p1.x, p1.z, edge.halfW + edge.sidewalk * 0.5);
+      } else {
+        roadIndex.addSegment(p0.x, p0.z, p1.x, p1.z, edge.halfW);
+      }
+
+      if (edge.bridge) {
+        target.addBridgeDeckSegment(p0, p1, edge.halfW, edge.lift, edge.bridgeThickness, tmpColor, edge.sidewalk);
+      } else if (isSteps) {
+        const s0 = { x: p0.x, y: p0.y + edge.lift, z: p0.z };
+        const s1 = { x: p1.x, y: p1.y + edge.lift, z: p1.z };
+        sec.calcada.addStepSegment(s0, s1, edge.halfW, tmpColor);
+      } else {
+        target.addConformedRoadSegment(p0, p1, edge.halfW, edge.lift, tmpColor, sampleElev, !lite);
+      }
+
+      // Sidewalks on surface streets (bridges carry their own deck sidewalks).
+      if (!edge.bridge && !lite && !useCalcadaBatch && edge.sidewalk > 0.2 && !isSteps) {
+        const sidewalkColor = new THREE.Color('#b7b0a4');
+        sec.calcada.addSidewalkSegment(
+          p0,
+          p1,
+          edge.halfW,
+          edge.halfW + edge.sidewalk,
+          edge.lift,
+          SIDEWALK_CURB_H_M,
+          sidewalkColor,
+          1
+        );
+        sec.calcada.addSidewalkSegment(
+          p0,
+          p1,
+          edge.halfW,
+          edge.halfW + edge.sidewalk,
+          edge.lift,
+          SIDEWALK_CURB_H_M,
+          sidewalkColor,
+          -1
+        );
+      }
+
+      // Lane markings (dashed centre line) on major surface roads.
+      if (!lite && !edge.bridge && edge.markings === 'dashed' && edge.kind === 'road') {
+        dashPhase = sec.asphalt.addDashSegment(
+          p0,
+          p1,
+          p0.y + edge.lift,
+          p1.y + edge.lift,
+          0.09,
+          markingColor,
+          2.6,
+          4.4,
+          dashPhase
+        );
+      }
+
+      // Bridge piers wherever the deck clears the terrain by more than 3 m.
+      if (edge.bridge) {
+        const deckY = p0.y + edge.lift - edge.bridgeThickness;
+        const groundY = sampleElev(mx, mz);
+        if (deckY - groundY > 3) {
+          const stepLen = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+          if (Math.floor((i * 4 + e) / 3) % Math.max(1, Math.round(PIER_SPACING_M / Math.max(stepLen, 1))) === 0) {
+            const pierColor = new THREE.Color('#8f887d');
+            sec.walls.addPier(
+              mx,
+              mz,
+              groundY - 1.5,
+              deckY,
+              Math.max(0.7, edge.halfW * 0.32),
+              pierColor
+            );
+          }
+        }
+      }
+    }
+
+    // Junction patch candidates for rendered edges.
+    const registerNode = (nodeId: number): void => {
+      const node = nodes[nodeId];
+      if (!node) return;
+      patchCandidates.push({
+        halfW: edge.halfW,
+        lift: edge.lift,
+        color: edge.color,
+        kind: edge.kind,
+        material: edge.material,
+        bridge: edge.bridge,
+        nodeId,
+        y: node.y,
+      });
+    };
+    registerNode(edge.fromNode);
+    registerNode(edge.toNode);
+    emitted++;
+  }
+
+  // Intersection patches at nodes of degree >= 3 that have at least two rendered road edges.
+  const patchByNode = new Map<number, NodePatchCandidate[]>();
+  for (let i = 0; i < patchCandidates.length; i++) {
+    const c = patchCandidates[i];
+    if (c.bridge) continue;
+    const list = patchByNode.get(c.nodeId);
+    if (list) list.push(c);
+    else patchByNode.set(c.nodeId, [c]);
+  }
+  for (const [nodeId, list] of patchByNode) {
+    const node = nodes[nodeId];
+    if (!node || node.degree < 3 || list.length < 2) continue;
+    let widest = list[0];
+    for (let i = 1; i < list.length; i++) {
+      if (list[i].kind === 'road' && widest.kind !== 'road') widest = list[i];
+      else if (list[i].kind === widest.kind && list[i].halfW > widest.halfW) widest = list[i];
+    }
+    const sec = getSector(node.x, node.z);
+    const target = widest.material === 'calcada' ? sec.calcada : sec.asphalt;
+    tmpColor.set(widest.color);
+    target.addFlatDisc(
+      node.x,
+      node.z,
+      widest.y + widest.lift + 0.02,
+      widest.halfW + 0.35,
+      tmpColor,
+      10
+    );
+  }
+
+  return emitted;
+}
+
 function buildRoadsAndParksBufferData(
   roads: OsmRoad[],
   railways: OsmRailway[],
@@ -516,7 +585,6 @@ function buildRoadsAndParksBufferData(
   sectorized: boolean,
   lite = false
 ): RoadsAndParksBufferResult {
-  const roadStep = lite ? 12 : ROAD_SUBDIVIDE_M;
   const sectorMap = new Map<string, SectorRibbonBatches>();
   const getSector = (x: number, z: number): SectorRibbonBatches => {
     const k = sectorized ? getSectorKey(x, z) : 'all';
@@ -536,53 +604,46 @@ function buildRoadsAndParksBufferData(
   const roadIndex = new RoadCorridorIndex();
   const treeCoords: Array<{ x: number; y: number; z: number; scale: number; tint: number }> = [];
   const tmpColor = new THREE.Color();
-  const sampleElev = (x: number, z: number): number => terrain.sampleElevation(x, z);
-  let roadsCount = 0;
   let parksCount = 0;
 
-  for (const r of roads) {
-    if (seenIds.has(r.id)) continue;
-    seenIds.add(r.id);
-    if (r.tunnel || r.bridge) continue;
+  // Build the connected graph before any rendering so node heights are shared and
+  // bridges, footways, stairs, tracks and rails all use the same profile pipeline.
+  const network = buildRoadNetwork(roads, railways, terrain, seenIds, { lite });
+  const roadsCount = emitNetwork(
+    network.edges,
+    network.nodes,
+    terrain,
+    roadIndex,
+    getSector,
+    lite,
+    tmpColor
+  );
 
-    const spec = ROAD_SPECS[r.highway] ?? ROAD_SPECS.residential;
-    const halfW = spec.width * 0.5;
-    const maxGrade = ROAD_MAX_GRADE[r.highway] ?? 0.16;
-    const pts = prepareRoadProfile(r.coords, terrain, halfW, maxGrade, roadStep);
-    tmpColor.set(spec.color);
-    for (let i = 0; i < pts.length - 1; i++) {
-      roadIndex.addSegment(pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z, halfW);
-      const sec = getSector((pts[i].x + pts[i + 1].x) * 0.5, (pts[i].z + pts[i + 1].z) * 0.5);
-      const target = spec.isCalcada ? sec.calcada : sec.asphalt;
-      target.addConformedRoadSegment(pts[i], pts[i + 1], halfW, spec.lift, tmpColor, sampleElev, !lite);
-    }
-    roadsCount++;
-  }
-
-  for (const rail of railways) {
-    if (seenIds.has(rail.id)) continue;
-    seenIds.add(rail.id);
-    if (rail.tunnel) continue;
-
-    const isMetro = rail.railway === 'light_rail' || rail.railway === 'subway' || rail.railway === 'tram';
-    tmpColor.set(isMetro ? '#5c554c' : '#4a433d');
-    const halfW = isMetro ? 2.2 : 2.9;
-    const pts = prepareRoadProfile(rail.coords, terrain, halfW, 0.1, roadStep);
-    for (let i = 0; i < pts.length - 1; i++) {
-      roadIndex.addSegment(pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z, halfW);
-      const sec = getSector((pts[i].x + pts[i + 1].x) * 0.5, (pts[i].z + pts[i + 1].z) * 0.5);
-      sec.asphalt.addConformedRoadSegment(pts[i], pts[i + 1], halfW, 0.52, tmpColor, sampleElev, false);
-    }
-  }
-
+  // Retaining walls
+  const chainPts: Point3D[] = [];
   for (const w of walls) {
     if (seenIds.has(w.id)) continue;
     seenIds.add(w.id);
-    const pts = subdividePolylineXZ(w.coords, terrain);
+    chainPts.length = 0;
+    for (let i = 0; i < w.coords.length; i++) {
+      const xz = lonLatToXZ(w.coords[i][0], w.coords[i][1]);
+      chainPts.push({ x: xz.x, y: terrain.sampleElevation(xz.x, xz.z), z: xz.z });
+    }
     tmpColor.set('#8f887d');
-    for (let i = 0; i < pts.length - 1; i++) {
-      const sec = getSector((pts[i].x + pts[i + 1].x) * 0.5, (pts[i].z + pts[i + 1].z) * 0.5);
-      sec.walls.addWallSegment(pts[i], pts[i + 1], 3.2, tmpColor);
+    const step = lite ? 12 : 6;
+    for (let i = 0; i < chainPts.length - 1; i++) {
+      const a = chainPts[i];
+      const b = chainPts[i + 1];
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      const parts = Math.max(1, Math.ceil(len / step));
+      for (let k = 0; k < parts; k++) {
+        const t0 = k / parts;
+        const t1 = (k + 1) / parts;
+        const p0 = { x: a.x + (b.x - a.x) * t0, y: a.y + (b.y - a.y) * t0, z: a.z + (b.z - a.z) * t0 };
+        const p1 = { x: a.x + (b.x - a.x) * t1, y: a.y + (b.y - a.y) * t1, z: a.z + (b.z - a.z) * t1 };
+        const sec = getSector((p0.x + p1.x) * 0.5, (p0.z + p1.z) * 0.5);
+        sec.walls.addWallSegment(p0, p1, 3.2, tmpColor);
+      }
     }
   }
 
@@ -658,7 +719,6 @@ function buildRoadsAndParksBufferData(
       walls: s.walls.toBufferData(false),
       parks: s.parks.toBufferData(false),
     };
-    // Free the oversized source buffers as each sector is trimmed.
     s.asphalt.release();
     s.calcada.release();
     s.walls.release();
@@ -677,7 +737,20 @@ function buildRoadsAndParksBufferData(
     treeData[base + 4] = t.tint;
   }
 
-  return { sectors, treeData, roadsCount, parksCount };
+  return {
+    sectors,
+    treeData,
+    traffic: network.traffic,
+    roadsCount,
+    parksCount,
+    networkStats: {
+      edges: network.stats.edges,
+      nodes: network.stats.nodes,
+      bridges: network.stats.bridges,
+      tunnels: network.stats.tunnels,
+      junctions: network.stats.junctions,
+    },
+  };
 }
 
 // ---------- PUBLIC API / EXPORTS
@@ -690,28 +763,29 @@ export function assembleRoadsAndParksFromBuffers(
   const parksGroup = new THREE.Group();
 
   for (const sec of result.sectors) {
+    const suffix = sec.sectorKey === 'all' ? '' : `-${sec.sectorKey}`;
     if (sec.asphalt) {
       const m = new THREE.Mesh(buildGeometryFromRawBuffers(sec.asphalt), materials.roadVertex);
-      m.name = `osm-roads-asphalt-${sec.sectorKey}`;
+      m.name = `osm-roads-asphalt${suffix}`;
       m.receiveShadow = true;
       roadsGroup.add(m);
     }
     if (sec.calcada) {
       const m = new THREE.Mesh(buildGeometryFromRawBuffers(sec.calcada), materials.calcada);
-      m.name = `osm-roads-calcada-${sec.sectorKey}`;
+      m.name = `osm-roads-calcada${suffix}`;
       m.receiveShadow = true;
       roadsGroup.add(m);
     }
     if (sec.walls) {
       const m = new THREE.Mesh(buildGeometryFromRawBuffers(sec.walls), materials.granite);
-      m.name = `osm-retaining-walls-${sec.sectorKey}`;
+      m.name = `osm-retaining-walls${suffix}`;
       m.castShadow = true;
       m.receiveShadow = true;
       roadsGroup.add(m);
     }
     if (sec.parks) {
       const m = new THREE.Mesh(buildGeometryFromRawBuffers(sec.parks), materials.parkTurf);
-      m.name = `osm-parks-turf-${sec.sectorKey}`;
+      m.name = `osm-parks-turf${suffix}`;
       m.receiveShadow = true;
       parksGroup.add(m);
     }
@@ -742,8 +816,9 @@ export function assembleRoadsAndParksFromBuffers(
       const count = indices.length;
       const trunks = new THREE.InstancedMesh(trunkGeom, materials.treeTrunk, count);
       const crowns = new THREE.InstancedMesh(crownGeom, materials.treeCrown, count);
-      trunks.name = `osm-tree-trunks-${key}`;
-      crowns.name = `osm-tree-crowns-${key}`;
+      const suffix = key === 'all' ? '' : `-${key}`;
+      trunks.name = `osm-tree-trunks${suffix}`;
+      crowns.name = `osm-tree-crowns${suffix}`;
       trunks.castShadow = false;
       crowns.castShadow = true;
       crowns.receiveShadow = true;
@@ -809,7 +884,8 @@ export async function buildRoadsAndParksBuffers(
   chunks: NormalizedOsmChunk[],
   terrain: TerrainSystem,
   onYield?: () => Promise<void>,
-  lite = false
+  lite = false,
+  sectorized = true
 ): Promise<RoadsAndParksBufferResult> {
   const seenIds = new Set<string>();
   const allRoads: OsmRoad[] = [];
@@ -839,7 +915,7 @@ export async function buildRoadsAndParksBuffers(
     terrain,
     seenIds,
     allPlazas,
-    true,
+    sectorized,
     lite
   );
 }
@@ -851,6 +927,6 @@ export async function buildMergedRoadsAndParks(
   onYield?: () => Promise<void>,
   lite = false
 ): Promise<RoadsAndParksResult> {
-  const bufRes = await buildRoadsAndParksBuffers(chunks, terrain, onYield, lite);
+  const bufRes = await buildRoadsAndParksBuffers(chunks, terrain, onYield, lite, false);
   return assembleRoadsAndParksFromBuffers(bufRes, materials);
 }

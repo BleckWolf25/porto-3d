@@ -36,6 +36,22 @@ import type {
 // ---------- CONSTANTS
 
 const ENDPOINT_MATCH_TOL_DEG = 1.5e-6;
+export const OSM_CHUNK_SCHEMA = 2;
+
+export function parseOsmLayer(raw: string | undefined): number | undefined {
+  if (!raw) return undefined;
+  const n = Number.parseFloat(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+export function parseOsmMaxspeed(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const m = raw.trim().toLowerCase().match(/^(\d+(?:\.\d+)?)\s*(mph|km\/h|kmh)?/);
+  if (!m) return null;
+  const n = Number.parseFloat(m[1]);
+  if (!Number.isFinite(n)) return null;
+  return m[2] === 'mph' ? n * 1.60934 : n;
+}
 
 // ---------- TYPES
 
@@ -284,13 +300,23 @@ export function normalizeOverpassJson(raw: OverpassResponse): NormalizedOsmChunk
         if (coords.length >= 3 && tags.area === 'yes' && tags.highway === 'pedestrian') {
           plazas.push({ id: `wpz${el.id}`, outer: coords });
         } else {
+          const bridgeKind = tags.bridge && tags.bridge !== 'no' ? tags.bridge : '';
+          const tunnelKind = tags.tunnel && tags.tunnel !== 'no' ? tags.tunnel : '';
           roads.push({
             id: `w${el.id}`,
             coords,
             highway: tags.highway,
             lanes: tags.lanes,
-            bridge: tags.bridge === 'yes',
-            tunnel: tags.tunnel === 'yes',
+            bridge: bridgeKind !== '',
+            tunnel: tunnelKind !== '',
+            layer: parseOsmLayer(tags.layer),
+            oneway: tags.oneway === 'yes' || tags.oneway === '1' || tags.oneway === 'true',
+            onewayReverse: tags.oneway === '-1',
+            maxspeed: parseOsmMaxspeed(tags.maxspeed),
+            surface: tags.surface,
+            service: tags.service,
+            access: tags.access,
+            name: tags.name,
           });
         }
       } else if (tags.railway) {
@@ -299,6 +325,10 @@ export function normalizeOverpassJson(raw: OverpassResponse): NormalizedOsmChunk
           coords,
           railway: tags.railway,
           tunnel: tags.tunnel === 'yes',
+          bridge: tags.bridge !== undefined && tags.bridge !== 'no',
+          layer: parseOsmLayer(tags.layer),
+          service: tags.service,
+          name: tags.name,
         });
       } else if (
         coords.length >= 3 &&
@@ -424,7 +454,7 @@ export function normalizeOverpassJson(raw: OverpassResponse): NormalizedOsmChunk
     }
   }
 
-  return { buildings, buildingParts, roads, railways, parks, plazas, beaches, walls, waters };
+  return { schema: OSM_CHUNK_SCHEMA, buildings, buildingParts, roads, railways, parks, plazas, beaches, walls, waters };
 }
 
 export function buildOverpassQuery(chunk: ChunkBounds): string {
@@ -433,14 +463,14 @@ export function buildOverpassQuery(chunk: ChunkBounds): string {
 (
   way["building"](${bbox});
   way["building:part"](${bbox});
-  way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|pedestrian|living_street|unclassified|service)$"](${bbox});
-  way["railway"~"^(rail|light_rail|subway|tram)$"](${bbox});
+  way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|pedestrian|living_street|unclassified|service|footway|steps|path|track|cycleway|road|motorway_junction)$"](${bbox});
+  way["railway"~"^(rail|light_rail|subway|tram|funicular|narrow_gauge|monorail)$"](${bbox});
   way["leisure"~"^(park|garden)$"](${bbox});
   way["landuse"~"^(grass|forest|meadow|recreation_ground|village_green|plaza|reservoir|basin)$"](${bbox});
   way["place"="square"](${bbox});
-  way["natural"~"^(wood|beach|sand|water)$"](${bbox});
+  way["natural"~"^(wood|beach|sand|water|coastline)$"](${bbox});
   way["waterway"~"^(riverbank|dock|canal)$"](${bbox});
-  way["barrier"~"^(retaining_wall|city_wall)$"](${bbox});
+  way["barrier"~"^(retaining_wall|city_wall|wall)$"](${bbox});
 )->.localWays;
 relation["building"](${bbox})->.bldRels;
 (

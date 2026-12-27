@@ -22,6 +22,7 @@ import { LANDMARK_EXCLUSIONS } from '../../landmarks/landmarkRegistry.ts';
 // ---------- CONSTANTS
 
 export const PAD_BLEND = 24;
+const PAD_BLEND_MAX = 96;
 
 // ---------- TYPES
 
@@ -31,6 +32,7 @@ export interface LandmarkPad {
   radius: number | null;
   halfW: number;
   halfD: number;
+  blend: number;
   cosR: number;
   sinR: number;
   reach2: number;
@@ -67,15 +69,19 @@ export function buildLandmarkPads(sampleNatural: (x: number, z: number) => numbe
     const halfW = ex.halfW ?? 0;
     const halfD = ex.halfD ?? 0;
     const extent = radius !== null ? radius : Math.hypot(halfW, halfD);
+    // A gentle earthwork skirt scaled to the footprint. A fixed 24 m skirt produced cliffs
+    // around the largest sites (Serra do Pilar, Estádio do Dragão).
+    const blend = Math.max(PAD_BLEND, Math.min(PAD_BLEND_MAX, extent * 0.55));
     const pad: LandmarkPad = {
       cx: c.x,
       cz: c.z,
       radius,
       halfW,
       halfD,
+      blend,
       cosR: Math.cos(rot),
       sinR: Math.sin(rot),
-      reach2: (extent + PAD_BLEND + 2) * (extent + PAD_BLEND + 2),
+      reach2: (extent + blend + 2) * (extent + blend + 2),
       forceLand: ex.forceLand === true,
       explicitY: ex.groundY,
       height: 0,
@@ -84,36 +90,43 @@ export function buildLandmarkPads(sampleNatural: (x: number, z: number) => numbe
     if (pad.explicitY !== undefined) {
       pad.height = pad.explicitY;
     } else {
-      let sum = 0;
-      let n = 0;
-      let total = 0;
-      for (let i = -4; i <= 4; i++) {
-        for (let j = -4; j <= 4; j++) {
-          total++;
-          let lx: number;
-          let lz: number;
-          if (radius !== null) {
-            if (Math.hypot(i, j) > 4) {
-              total--;
-              continue;
+      // Anchor the plateau at the landmark centre so the hand model sits on its own
+      // terrain sample. Only fall back to the footprint mean if the centre is in water.
+      const centreH = sampleNatural(c.x, c.z);
+      if (centreH > 0.05) {
+        pad.height = centreH;
+      } else {
+        let sum = 0;
+        let n = 0;
+        let total = 0;
+        for (let i = -4; i <= 4; i++) {
+          for (let j = -4; j <= 4; j++) {
+            total++;
+            let lx: number;
+            let lz: number;
+            if (radius !== null) {
+              if (Math.hypot(i, j) > 4) {
+                total--;
+                continue;
+              }
+              lx = (i / 4) * radius;
+              lz = (j / 4) * radius;
+            } else {
+              lx = (i / 4) * halfW;
+              lz = (j / 4) * halfD;
             }
-            lx = (i / 4) * radius;
-            lz = (j / 4) * radius;
-          } else {
-            lx = (i / 4) * halfW;
-            lz = (j / 4) * halfD;
-          }
-          const wx = c.x + lx * pad.cosR + lz * pad.sinR;
-          const wz = c.z - lx * pad.sinR + lz * pad.cosR;
-          const h = sampleNatural(wx, wz);
-          if (h > 0.05) {
-            sum += h;
-            n++;
+            const wx = c.x + lx * pad.cosR + lz * pad.sinR;
+            const wz = c.z - lx * pad.sinR + lz * pad.cosR;
+            const h = sampleNatural(wx, wz);
+            if (h > 0.05) {
+              sum += h;
+              n++;
+            }
           }
         }
+        if (n === 0 || (n / total < 0.5 && !pad.forceLand)) continue;
+        pad.height = sum / n;
       }
-      if (n === 0 || (n / total < 0.5 && !pad.forceLand)) continue;
-      pad.height = sum / n;
     }
     pads.push(pad);
   }
@@ -155,10 +168,10 @@ export function applyLandmarkPads(pads: LandmarkPad[], x: number, z: number, h: 
     const dz = z - p.cz;
     if (dx * dx + dz * dz > p.reach2) continue;
     const sd = padSignedDistance(p, x, z);
-    if (sd >= PAD_BLEND) continue;
+    if (sd >= p.blend) continue;
 
     if (p.forceLand) allowWaterRaise = true;
-    const q = sd <= 0 ? 1 : 1 - sd / PAD_BLEND;
+    const q = sd <= 0 ? 1 : 1 - sd / p.blend;
     const t = q * q * (3 - 2 * q);
     if (t > maxT) maxT = t;
 

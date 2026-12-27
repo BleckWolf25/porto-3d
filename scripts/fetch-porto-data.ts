@@ -29,6 +29,7 @@ import {
   normalizeOverpassJson,
   type NormalizedOsmChunk,
 } from '../src/world/osmFetcher.ts';
+import { OSM_CHUNK_SCHEMA } from '../src/world/osm/normalize.ts';
 
 // ---------- CONSTANTS
 
@@ -39,6 +40,7 @@ const TILE_SIZE = 256;
 const DEM_COLS = 960;
 const DEM_ROWS = 640;
 const FORCE_REFRESH = process.argv.includes('--force');
+const CHUNKS_ONLY = process.argv.includes('--chunks-only');
 
 // ---------- MODULE STATE
 
@@ -323,7 +325,7 @@ async function bakeOsmChunks(): Promise<void> {
     if (!FORCE_REFRESH) {
       try {
         const existing = JSON.parse(await fs.readFile(outPath, 'utf8')) as NormalizedOsmChunk;
-        if (hasChunkContent(c, existing) && Array.isArray(existing.waters)) {
+        if (hasChunkContent(c, existing) && Array.isArray(existing.waters) && existing.schema === OSM_CHUNK_SCHEMA) {
           console.log(
             `[${i + 1}/${chunks.length}] Skipping valid ${c.id}.json (${existing.buildings.length} buildings, ${existing.waters.length} water features)`
           );
@@ -346,7 +348,9 @@ async function bakeOsmChunks(): Promise<void> {
 
 async function main(): Promise<void> {
   await fs.mkdir(CHUNKS_DIR, { recursive: true });
-  await bakeTerrariumDem();
+  if (!CHUNKS_ONLY) {
+    await bakeTerrariumDem();
+  }
   await bakeOsmChunks();
   console.log('Done! Run `bun run dev` to launch Porto 1:1.');
 }

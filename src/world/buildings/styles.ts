@@ -23,9 +23,10 @@ import type { Point2D } from '../../geo/projection.ts';
 
 // ---------- CONSTANTS
 
-const PALETTE_RIBEIRA = ['#d9a23b', '#ba5842', '#8f3f3c', '#ddd1bd', '#c48c5f', '#708982', '#cfb97a'];
-const PALETTE_HISTORIC = ['#dfd2bc', '#d4c4a8', '#c88b6b', '#b26f5b', '#cfb074', '#c7cfd1', '#e4e0d6'];
-const PALETTE_AZULEJO = ['#cddbe6', '#b7cfe0', '#dce6ec', '#a9c7dd', '#e3ebf0'];
+const PALETTE_RIBEIRA = ['#cfa65e', '#b27860', '#98655a', '#d8cdbb', '#c39a78', '#8b978d', '#cbbd9c'];
+const PALETTE_HISTORIC = ['#dfd2bc', '#d4c4a8', '#c99a80', '#b47e6c', '#cdb588', '#c7cfd1', '#e4e0d6'];
+const PALETTE_AZULEJO = ['#c4d2dc', '#b6c7d2', '#d4dee4', '#acc0ce', '#dfe5e8'];
+const ROOF_FLAT_HISTORIC = ['#96462f', '#a45138', '#8b402d', '#9c4c34'];
 const PALETTE_BAIXA = ['#e1d9c9', '#d4ccbb', '#cabfa9', '#d6dde0', '#e6e1d6'];
 const PALETTE_BOAVISTA = ['#dadce0', '#c8cdd2', '#b3bac2', '#e2dfd8', '#a3b0bc'];
 const PALETTE_GAIA_CELLAR = ['#eae2d6', '#dfd6c7', '#cfc4b2'];
@@ -80,17 +81,53 @@ export function hashId(str: string): number {
   return h >>> 0;
 }
 
+const PT_COLOR_WORDS: Record<string, string> = {
+  branco: '#e9e5dc',
+  amarelo: '#d8b44a',
+  ocre: '#c49a45',
+  vermelho: '#b04a3a',
+  azul: '#5b7fa6',
+  verde: '#6e8f74',
+  cinzento: '#9a9b9c',
+  cinza: '#9a9b9c',
+  bege: '#d2c4a8',
+  castanho: '#8a6244',
+  laranja: '#c9773c',
+  preto: '#333333',
+  rosa: '#c98f8f',
+  creme: '#e3d9c1',
+};
+
+function resolveColorToken(token: string): string | null {
+  const t = token.trim().toLowerCase();
+  if (!t) return null;
+  // Avoid spamming Three.js warnings for free-text colour tags (e.g. "Azulejo amarelo e azul").
+  if (/^#[0-9a-f]{3,8}$/.test(t) || /^(rgb|rgba|hsl|hsla)\(/.test(t)) return t;
+  if (/^[a-z]+$/.test(t)) {
+    for (const word of t.split(/[^a-z]+/)) {
+      if (PT_COLOR_WORDS[word]) return PT_COLOR_WORDS[word];
+    }
+    if (typeof CSS !== 'undefined' && CSS.supports?.('color', t)) return t;
+    if (typeof document !== 'undefined') {
+      const probe = document.createElement('span');
+      probe.style.color = t;
+      if (probe.style.color) return t;
+    }
+    if (['white', 'yellow', 'red', 'blue', 'green', 'grey', 'gray', 'beige', 'brown', 'orange', 'black', 'pink', 'cream', 'tan', 'ivory', 'maroon', 'navy', 'silver'].includes(t)) {
+      return t;
+    }
+  }
+  return null;
+}
+
 export function normalizeOsmColor(raw: string | undefined, kind: 'wall' | 'roof'): THREE.Color | null {
   if (!raw) return null;
   const firstToken = raw.split(';')[0]?.trim();
   if (!firstToken) return null;
+  const resolved = resolveColorToken(firstToken);
+  if (!resolved) return null;
 
-  const col = new THREE.Color();
-  try {
-    col.set(firstToken);
-  } catch {
-    return null;
-  }
+  const col = new THREE.Color(resolved);
 
   const hsl = { h: 0, s: 0, l: 0 };
   col.getHSL(hsl);
@@ -326,9 +363,14 @@ export function chooseBuildingStyle(
       area >= 250 ||
       holes2D.length > 0;
 
-  const roofHex = flatRoof
-    ? ROOF_MODERN[seed % ROOF_MODERN.length]
-    : ROOF_TERRACOTTA[seed % ROOF_TERRACOTTA.length];
+  // Porto's large building stock keeps terracotta roofs even on big/hipped blocks; a flat parapet
+  // deck in a historic district still reads far closer to the city in terracotta than in slate gray.
+  const roofPalette = flatRoof
+    ? isBoavistaOrModern
+      ? ROOF_MODERN
+      : ROOF_FLAT_HISTORIC
+    : ROOF_TERRACOTTA;
+  const roofHex = roofPalette[seed % roofPalette.length];
 
   return {
     foundationTopColor: new THREE.Color('#b6aea1'),

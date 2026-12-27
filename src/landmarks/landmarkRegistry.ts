@@ -170,6 +170,16 @@ export function isInsideLandmarkExclusion(lon: number, lat: number): boolean {
   return false;
 }
 
+/** True inside a hand-modeled Douro bridge deck envelope (those decks are built by landmarks). */
+export function isInsideBridgeDeckEnvelope(x: number, z: number): boolean {
+  for (let i = 0; i < COMPILED_EXCLUSIONS.length; i++) {
+    const ex = COMPILED_EXCLUSIONS[i];
+    if (ex.deckClearanceY === null) continue;
+    if (isPointInsideExclusion(x, z, ex)) return true;
+  }
+  return false;
+}
+
 export function isBuildingBlockedByLandmark(
   outerShape2D: Point2D[],
   _centroid2D: Point2D,

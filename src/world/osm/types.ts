@@ -33,6 +33,14 @@ export interface OsmRoad {
   lanes?: string;
   bridge: boolean;
   tunnel: boolean;
+  layer?: number;
+  oneway?: boolean;
+  onewayReverse?: boolean;
+  maxspeed?: number | null;
+  surface?: string;
+  service?: string;
+  access?: string;
+  name?: string;
 }
 
 export interface OsmRailway {
@@ -40,6 +48,10 @@ export interface OsmRailway {
   coords: Array<[number, number]>;
   railway: string;
   tunnel: boolean;
+  bridge?: boolean;
+  layer?: number;
+  service?: string;
+  name?: string;
 }
 
 export interface OsmPark {
@@ -81,6 +93,7 @@ export interface OsmWater {
 }
 
 export interface NormalizedOsmChunk {
+  schema?: number;
   buildings: OsmBuilding[];
   buildingParts?: OsmBuilding[];
   roads: OsmRoad[];

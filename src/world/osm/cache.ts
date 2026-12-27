@@ -20,7 +20,7 @@ import type { NormalizedOsmChunk } from './types.ts';
 
 // ---------- CONSTANTS
 
-const OSM_DB_NAME = 'porto-3d-osm-v4';
+const OSM_DB_NAME = 'porto-3d-osm-v5';
 const OSM_STORE = 'chunks';
 const CACHE_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
