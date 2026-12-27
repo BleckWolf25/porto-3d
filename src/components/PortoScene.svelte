@@ -241,6 +241,10 @@
     pointerDown = { id: event.pointerId, x: event.clientX, y: event.clientY, touch: event.pointerType === 'touch' };
   }
 
+  function handleCanvasPointerCancel(event: PointerEvent): void {
+    if (pointerDown && pointerDown.id === event.pointerId) pointerDown = null;
+  }
+
   function handleCanvasPointerUp(event: PointerEvent): void {
     if (!pointerDown || pointerDown.id !== event.pointerId) return;
     const moved = Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y);
@@ -568,8 +572,11 @@
   onMount(() => {
     setPreferredAnisotropy(renderer.capabilities.getMaxAnisotropy());
     const canvas = renderer.domElement;
+    // OrbitControls captures the pointer on the canvas wrapper, so pointerup/pointercancel
+    // do not reach the canvas itself. Listen on window to keep landmark picking working.
     canvas.addEventListener('pointerdown', handleCanvasPointerDown);
-    canvas.addEventListener('pointerup', handleCanvasPointerUp);
+    window.addEventListener('pointerup', handleCanvasPointerUp);
+    window.addEventListener('pointercancel', handleCanvasPointerCancel);
 
     // A lost context must not freeze the page. Three.js restores GPU state on its own;
     // these handlers only stop the default and request a fresh frame after restore.
@@ -662,7 +669,8 @@
       tweenTask.stop();
       waterTask.stop();
       canvas.removeEventListener('pointerdown', handleCanvasPointerDown);
-      canvas.removeEventListener('pointerup', handleCanvasPointerUp);
+      window.removeEventListener('pointerup', handleCanvasPointerUp);
+      window.removeEventListener('pointercancel', handleCanvasPointerCancel);
       canvas.removeEventListener('webglcontextlost', onContextLost, false);
       canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
       window.removeEventListener('resize', onViewportResize);

@@ -52,6 +52,9 @@ interface CompiledExclusion {
 
 // ---------- CONSTANTS
 
+const BRIDGE_CLIP_MARGIN_W = 16;
+const BRIDGE_CLIP_MARGIN_D = 60;
+
 const COMPILED_EXCLUSIONS: CompiledExclusion[] = LANDMARK_EXCLUSIONS.map((item) => {
   const xz = lonLatToXZ(item.lon, item.lat);
   const rot = item.rotY ?? 0;
@@ -175,7 +178,21 @@ export function isInsideBridgeDeckEnvelope(x: number, z: number): boolean {
   for (let i = 0; i < COMPILED_EXCLUSIONS.length; i++) {
     const ex = COMPILED_EXCLUSIONS[i];
     if (ex.deckClearanceY === null) continue;
-    if (isPointInsideExclusion(x, z, ex)) return true;
+    // OSM decks include parallel carriageways, tram tracks and footways offset from the
+    // bridge centreline, plus approaches beyond the span. Clip a wider band so no second
+    // deck is drawn over the hand-modeled bridge.
+    const dx = x - ex.cx;
+    const dz = z - ex.cz;
+    if (ex.rSq !== null) {
+      const r = Math.sqrt(ex.rSq) + BRIDGE_CLIP_MARGIN_W;
+      if (dx * dx + dz * dz <= r * r) return true;
+      continue;
+    }
+    const lx = dx * ex.cosR - dz * ex.sinR;
+    const lz = dx * ex.sinR + dz * ex.cosR;
+    if (Math.abs(lx) <= ex.halfW + BRIDGE_CLIP_MARGIN_W && Math.abs(lz) <= ex.halfD + BRIDGE_CLIP_MARGIN_D) {
+      return true;
+    }
   }
   return false;
 }
