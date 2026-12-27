@@ -5,7 +5,7 @@
  * @author BleckWolf25
  * @license MIT
  *
- * @summary Unified 8 m elevation system combining Terrarium DEM, water clamping, pads, and sampling.
+ * @summary Unified 8 m elevation system combining LiDAR/DEM terrain, water clamping, pads, and sampling.
  *
  * @description
  * Orchestrates Terrarium DEM ingestion, ground-control-point residual blending, Douro channel and
@@ -167,6 +167,19 @@ export class TerrainSystem {
   }
 
   private async loadDem(onStatus?: (label: string) => void, baseUrl = ''): Promise<void> {
+    const lidar = await tryLoadPrebakedDem(
+      `${baseUrl}/data/dem-lidar.json`,
+      'DGT LiDAR MDT 10 m (CC BY 4.0)'
+    );
+    if (lidar) {
+      this.gridCols = lidar.cols;
+      this.gridRows = lidar.rows;
+      this.demGrid = lidar.heights;
+      this.sourceLabel = lidar.sourceLabel;
+      onStatus?.(this.sourceLabel);
+      return;
+    }
+
     const z14 = await tryLoadPrebakedDem(`${baseUrl}/data/dem-z14.json`, 'Terrarium DEM (pre-baked z14)');
     if (z14) {
       this.gridCols = z14.cols;

@@ -307,7 +307,8 @@ function emitPreparedBuildingsToSectors(
       dims.roofHeight,
       eaveY,
       seed,
-      style
+      style,
+      tags
     );
 
     count++;

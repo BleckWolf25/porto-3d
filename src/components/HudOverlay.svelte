@@ -316,7 +316,7 @@
           disabled={viewMode === 'landmarks-only'}
           onchange={(e) => onToggleLayer('terrain', e.currentTarget.checked)}
         />
-        <span>Terrarium DEM terrain</span>
+        <span>LiDAR / DEM terrain</span>
       </label>
       <label class="toggle-item" class:disabled={viewMode === 'landmarks-only'}>
         <input

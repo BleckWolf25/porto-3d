@@ -36,7 +36,7 @@ import type {
 // ---------- CONSTANTS
 
 const ENDPOINT_MATCH_TOL_DEG = 1.5e-6;
-export const OSM_CHUNK_SCHEMA = 2;
+export const OSM_CHUNK_SCHEMA = 3;
 
 export function parseOsmLayer(raw: string | undefined): number | undefined {
   if (!raw) return undefined;
@@ -117,6 +117,27 @@ function isWaterTags(tags: Record<string, string>): boolean {
   if (tags.landuse === 'reservoir' || tags.landuse === 'basin') return true;
   if (tags.water && tags.water !== 'no') return true;
   return false;
+}
+
+/** Green space types kept in the extract: parks, woods, scrub, fields, cemeteries, sport lawns. */
+function classifyGreen(tags: Record<string, string>): { isForest: boolean; kind: string } | null {
+  if (isWaterTags(tags)) return null;
+  if (tags.leisure === 'park' || tags.leisure === 'garden' || tags.leisure === 'nature_reserve') {
+    return { isForest: false, kind: tags.leisure === 'nature_reserve' ? 'forest' : 'park' };
+  }
+  if (tags.landuse === 'forest' || tags.natural === 'wood') return { isForest: true, kind: 'forest' };
+  if (tags.natural === 'scrub' || tags.natural === 'heath') return { isForest: true, kind: 'scrub' };
+  if (tags.landuse === 'cemetery') return { isForest: false, kind: 'cemetery' };
+  if (tags.leisure === 'playground' || tags.leisure === 'pitch') return { isForest: false, kind: 'pitch' };
+  if (
+    tags.landuse === 'grass' ||
+    tags.landuse === 'meadow' ||
+    tags.landuse === 'recreation_ground' ||
+    tags.landuse === 'village_green'
+  ) {
+    return { isForest: false, kind: 'park' };
+  }
+  return null;
 }
 
 function assignHolesToOuters(
@@ -257,7 +278,6 @@ export function normalizeOverpassJson(raw: OverpassResponse): NormalizedOsmChunk
     const tags = el.tags;
     if (!tags || el.type !== 'relation' || !Array.isArray(el.members)) continue;
     if (!tags.building && !tags['building:part']) continue;
-
     const hasParts = el.members.some((m) => m.role === 'part');
     for (const m of el.members) {
       if (m.type !== 'way') continue;
@@ -307,8 +327,12 @@ export function normalizeOverpassJson(raw: OverpassResponse): NormalizedOsmChunk
             coords,
             highway: tags.highway,
             lanes: tags.lanes,
+            width: tags.width,
+            sidewalk: tags.sidewalk,
             bridge: bridgeKind !== '',
             tunnel: tunnelKind !== '',
+            bridgeKind: bridgeKind || undefined,
+            tunnelKind: tunnelKind || undefined,
             layer: parseOsmLayer(tags.layer),
             oneway: tags.oneway === 'yes' || tags.oneway === '1' || tags.oneway === 'true',
             onewayReverse: tags.oneway === '-1',
@@ -330,26 +354,16 @@ export function normalizeOverpassJson(raw: OverpassResponse): NormalizedOsmChunk
           service: tags.service,
           name: tags.name,
         });
-      } else if (
-        coords.length >= 3 &&
-        (tags.place === 'square' || tags.landuse === 'plaza')
-      ) {
+      } else if (coords.length >= 3 && (tags.place === 'square' || tags.landuse === 'plaza')) {
         plazas.push({ id: `wpl${el.id}`, outer: coords });
-      } else if (
-        coords.length >= 3 &&
-        (tags.leisure === 'park' ||
-          tags.leisure === 'garden' ||
-          tags.landuse === 'grass' ||
-          tags.landuse === 'meadow' ||
-          tags.landuse === 'recreation_ground' ||
-          tags.landuse === 'village_green' ||
-          tags.landuse === 'forest' ||
-          tags.natural === 'wood')
-      ) {
+      } else if (coords.length >= 3 && classifyGreen(tags)) {
+        const green = classifyGreen(tags)!;
         parks.push({
           id: `w${el.id}`,
           outer: coords,
-          isForest: tags.landuse === 'forest' || tags.natural === 'wood',
+          holes: [],
+          isForest: green.isForest,
+          kind: green.kind,
         });
       } else if (coords.length >= 3 && (tags.natural === 'beach' || tags.natural === 'sand')) {
         beaches.push({ id: `wb${el.id}`, outer: coords });
@@ -378,7 +392,9 @@ export function normalizeOverpassJson(raw: OverpassResponse): NormalizedOsmChunk
         }
       }
     } else if (el.type === 'relation' && Array.isArray(el.members)) {
-      if (tags.building && tags.building !== 'no') {
+      const isPartRelation =
+        !tags.building && !!tags['building:part'] && tags['building:part'] !== 'no';
+      if ((tags.building && tags.building !== 'no') || isPartRelation) {
         const outerSegs: Array<Array<[number, number]>> = [];
         const innerSegs: Array<Array<[number, number]>> = [];
         const outlineWayIds: number[] = [];
@@ -402,15 +418,16 @@ export function normalizeOverpassJson(raw: OverpassResponse): NormalizedOsmChunk
         }
 
         // If this relation exists purely to group building:parts without a distinct non-part shell, skip emitting redundant shell
-        if (hasPartMembers && tags['building:parts'] === 'yes') continue;
+        if (!isPartRelation && hasPartMembers && tags['building:parts'] === 'yes') continue;
 
         const { closedRings: outerRings } = stitchCoordSegments(outerSegs);
         const { closedRings: holeRings } = stitchCoordSegments(innerSegs);
         const holesByOuter = assignHolesToOuters(outerRings, holeRings);
 
         for (let i = 0; i < outerRings.length; i++) {
-          buildings.push({
-            id: `r${el.id}_${i}`,
+          const target = isPartRelation ? buildingParts : buildings;
+          target.push({
+            id: `${isPartRelation ? 'rp' : 'r'}${el.id}_${i}`,
             osmType: 'relation',
             osmId: el.id,
             outlineWayIds,
@@ -419,7 +436,10 @@ export function normalizeOverpassJson(raw: OverpassResponse): NormalizedOsmChunk
             tags,
           });
         }
-      } else if (isWaterTags(tags) && (tags.type === 'multipolygon' || tags.natural === 'water' || tags.waterway === 'riverbank')) {
+      } else if (
+        isWaterTags(tags) &&
+        (tags.type === 'multipolygon' || tags.natural === 'water' || tags.waterway === 'riverbank')
+      ) {
         const segments: OsmWaterSegment[] = [];
         const outerSegs: Array<Array<[number, number]>> = [];
         const innerSegs: Array<Array<[number, number]>> = [];
@@ -450,6 +470,33 @@ export function normalizeOverpassJson(raw: OverpassResponse): NormalizedOsmChunk
           segments,
           tags,
         });
+      } else if (classifyGreen(tags) && el.members.some((m) => m.type === 'way')) {
+        const green = classifyGreen(tags)!;
+        const outerSegs: Array<Array<[number, number]>> = [];
+        const innerSegs: Array<Array<[number, number]>> = [];
+        for (const m of el.members) {
+          if (m.type !== 'way') continue;
+          const w = wayMap.get(m.ref);
+          if (!w) continue;
+          const pts = (w.nodes ?? [])
+            .map((id) => nodeMap.get(id))
+            .filter((p): p is [number, number] => Boolean(p));
+          if (pts.length < 2) continue;
+          if (m.role === 'inner') innerSegs.push(pts);
+          else outerSegs.push(pts);
+        }
+        const { closedRings: outerRings } = stitchCoordSegments(outerSegs);
+        const { closedRings: holeRings } = stitchCoordSegments(innerSegs);
+        const holesByOuter = assignHolesToOuters(outerRings, holeRings);
+        for (let i = 0; i < outerRings.length; i++) {
+          parks.push({
+            id: `r${el.id}_${i}`,
+            outer: outerRings[i],
+            holes: holesByOuter[i] ?? [],
+            isForest: green.isForest,
+            kind: green.kind,
+          });
+        }
       }
     }
   }
@@ -459,32 +506,41 @@ export function normalizeOverpassJson(raw: OverpassResponse): NormalizedOsmChunk
 
 export function buildOverpassQuery(chunk: ChunkBounds): string {
   const bbox = `${chunk.minLat.toFixed(5)},${chunk.minLon.toFixed(5)},${chunk.maxLat.toFixed(5)},${chunk.maxLon.toFixed(5)}`;
-  return `[out:json][timeout:45];
+  return `[out:json][timeout:90];
 (
   way["building"](${bbox});
   way["building:part"](${bbox});
   way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|pedestrian|living_street|unclassified|service|footway|steps|path|track|cycleway|road|motorway_junction)$"](${bbox});
   way["railway"~"^(rail|light_rail|subway|tram|funicular|narrow_gauge|monorail)$"](${bbox});
-  way["leisure"~"^(park|garden)$"](${bbox});
-  way["landuse"~"^(grass|forest|meadow|recreation_ground|village_green|plaza|reservoir|basin)$"](${bbox});
+  way["leisure"~"^(park|garden|nature_reserve|playground|pitch)$"](${bbox});
+  way["landuse"~"^(grass|forest|meadow|recreation_ground|village_green|plaza|reservoir|basin|cemetery)$"](${bbox});
   way["place"="square"](${bbox});
-  way["natural"~"^(wood|beach|sand|water|coastline)$"](${bbox});
+  way["natural"~"^(wood|scrub|heath|beach|sand|water|coastline)$"](${bbox});
   way["waterway"~"^(riverbank|dock|canal)$"](${bbox});
   way["barrier"~"^(retaining_wall|city_wall|wall)$"](${bbox});
 )->.localWays;
 relation["building"](${bbox})->.bldRels;
-(
-  relation["natural"="water"](${bbox});
-  relation["waterway"="riverbank"](${bbox});
-)->.waterRels;
+relation["building:part"](${bbox})->.partRels;
+relation["leisure"~"^(park|garden|nature_reserve)$"](${bbox})->.leisureRels;
+relation["landuse"~"^(forest|grass|meadow|recreation_ground|village_green|cemetery)$"](${bbox})->.landuseRels;
+relation["natural"~"^(wood|scrub|water)$"](${bbox})->.waterRels;
+relation["waterway"="riverbank"](${bbox})->.riverbankRels;
 (
   .localWays;
   way(r.bldRels);
-  way(r.waterRels)(${bbox});
+  way(r.partRels);
+  way(r.leisureRels);
+  way(r.landuseRels);
+  way(r.waterRels);
+  way(r.riverbankRels);
 )->.allWays;
 (
   .bldRels;
+  .partRels;
+  .leisureRels;
+  .landuseRels;
   .waterRels;
+  .riverbankRels;
   .allWays;
 );
 out body qt;

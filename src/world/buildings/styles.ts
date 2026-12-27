@@ -18,7 +18,7 @@
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
-import { isEligibleForPitchedRoof } from '../../geo/polygon2d.ts';
+import { hasExplicitPitchedRoofTag, isEligibleForPitchedRoof } from '../../geo/polygon2d.ts';
 import type { Point2D } from '../../geo/projection.ts';
 
 // ---------- CONSTANTS
@@ -299,8 +299,9 @@ export function shouldUseFlatRoof(
     return true;
   }
 
-  // Strictly restrict pitched/hip roofs to small, roughly rectangular footprints (< 250 m2)
-  return !isEligibleForPitchedRoof(outer, holes2D, area);
+  // Untagged roofs: small, roughly rectangular footprints (< 250 m2) get pitched terracotta.
+  // An explicit roof:shape tag (gabled/hipped/...) allows larger footprints up to 1800 m2.
+  return !isEligibleForPitchedRoof(outer, holes2D, area, hasExplicitPitchedRoofTag(tags));
 }
 
 export function chooseBuildingStyle(

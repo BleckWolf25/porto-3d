@@ -189,9 +189,10 @@ describe('OSM normalization and cross-chunk water stitching', () => {
   it('includes water, riverbank, coastline, and building parts in Overpass queries', () => {
     const chunks = getChunkBoundsList();
     const query = buildOverpassQuery(chunks[0]);
-    assert.ok(query.includes('natural"~"^(wood|beach|sand|water|coastline)$'));
-    assert.ok(query.includes('relation["natural"="water"]'));
+    assert.ok(query.includes('natural"~"^(wood|scrub|heath|beach|sand|water|coastline)$'));
+    assert.ok(query.includes('relation["natural"~"^(wood|scrub|water)$"]'));
     assert.ok(query.includes('waterway"~"^(riverbank|dock|canal)$'));
     assert.ok(query.includes('building:part'));
+    assert.ok(query.includes('relation["leisure"~"^(park|garden|nature_reserve)$"]'));
   });
 });

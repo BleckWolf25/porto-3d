@@ -31,8 +31,12 @@ export interface OsmRoad {
   coords: Array<[number, number]>;
   highway: string;
   lanes?: string;
+  width?: string;
+  sidewalk?: string;
   bridge: boolean;
   tunnel: boolean;
+  bridgeKind?: string;
+  tunnelKind?: string;
   layer?: number;
   oneway?: boolean;
   onewayReverse?: boolean;
@@ -57,7 +61,9 @@ export interface OsmRailway {
 export interface OsmPark {
   id: string;
   outer: Array<[number, number]>;
+  holes?: Array<Array<[number, number]>>;
   isForest: boolean;
+  kind?: string;
 }
 
 export interface OsmBeach {

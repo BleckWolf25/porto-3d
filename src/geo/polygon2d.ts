@@ -423,15 +423,28 @@ export function computeOrientedBoundingBox2D(pts: Point2D[]): OrientedBBox2D {
 export function isEligibleForPitchedRoof(
   outer: Point2D[],
   holes2D: Point2D[][],
-  area: number
+  area: number,
+  explicitPitched = false
 ): boolean {
   if (holes2D.length > 0) return false;
-  if (area < PITCHED_ROOF_MIN_AREA_M2 || area >= PITCHED_ROOF_MAX_AREA_M2) return false;
-  if (outer.length < 4 || outer.length > PITCHED_ROOF_MAX_VERTICES) return false;
+  const maxArea = explicitPitched ? 1800 : PITCHED_ROOF_MAX_AREA_M2;
+  if (area < PITCHED_ROOF_MIN_AREA_M2 || area >= maxArea) return false;
+  if (outer.length < 4 || outer.length > (explicitPitched ? 14 : PITCHED_ROOF_MAX_VERTICES)) return false;
   const obb = computeOrientedBoundingBox2D(outer);
   if (obb.width < PITCHED_ROOF_MIN_WIDTH_M) return false;
-  if (obb.rectangularity < PITCHED_ROOF_MIN_RECTANGULARITY) return false;
+  if (obb.rectangularity < (explicitPitched ? 0.62 : PITCHED_ROOF_MIN_RECTANGULARITY)) return false;
   return true;
+}
+
+/** True when OSM says the roof is not flat (gabled, hipped, pyramidal, skillion, ...). */
+export function hasExplicitPitchedRoofTag(tags: Record<string, string>): boolean {
+  const shape = (tags['roof:shape'] ?? '').trim().toLowerCase();
+  return (
+    shape !== '' &&
+    shape !== 'flat' &&
+    shape !== 'no' &&
+    shape !== 'many'
+  );
 }
 
 export function findSafeInteriorPoint(

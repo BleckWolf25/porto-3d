@@ -117,6 +117,8 @@ interface WayInput {
   onewayReverse: boolean;
   maxspeed: number | null;
   lanes: number | null;
+  widthM: number | null;
+  sidewalkTag?: string;
   name?: string;
 }
 
@@ -155,6 +157,22 @@ function parseLaneCount(raw: string | undefined, specLanes: number, width: numbe
   const n = Number.parseInt(first, 10);
   if (!Number.isFinite(n) || n < 1 || n > 8) return specLanes;
   return n;
+}
+
+/** Parses an OSM width tag ("7", "7.5 m", "24 ft") into meters, or null when absent/odd. */
+function parseWidthMeters(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const m = raw
+    .split(';')[0]
+    .trim()
+    .toLowerCase()
+    .match(/^(\d+(?:[.,]\d+)?)\s*(m|metres?|meters?|ft|feet)?$/);
+  if (!m) return null;
+  let val = Number.parseFloat(m[1].replace(',', '.'));
+  if (!Number.isFinite(val) || val <= 0) return null;
+  if (m[2] === 'ft' || m[2] === 'feet') val *= 0.3048;
+  if (val < 0.8 || val > 40) return null;
+  return val;
 }
 
 function cellKey(cx: number, cz: number): string {
@@ -280,6 +298,8 @@ function buildWayInputs(
       onewayReverse: props.onewayReverse === true,
       maxspeed: props.maxspeed ?? null,
       lanes: props.lanes ?? null,
+      widthM: props.widthM ?? null,
+      sidewalkTag: props.sidewalkTag,
       name: props.name,
     });
   };
@@ -302,6 +322,8 @@ function buildWayInputs(
       onewayReverse: r.onewayReverse === true,
       maxspeed: r.maxspeed ?? null,
       lanes,
+      widthM: parseWidthMeters(r.width),
+      sidewalkTag: r.sidewalk,
       name: r.name,
     });
   }
@@ -520,31 +542,14 @@ function profileHeights(
     return y;
   }
 
+  void halfW;
   const rawCenter = new Float32Array(count);
-  const rawCross = new Float32Array(count);
   for (let i = 0; i < count; i++) {
-    const px = xz[i * 2];
-    const pz = xz[i * 2 + 1];
-    const prev = i > 0 ? i - 1 : i;
-    const next = i < count - 1 ? i + 1 : i;
-    const dx = xz[next * 2] - xz[prev * 2];
-    const dz = xz[next * 2 + 1] - xz[prev * 2 + 1];
-    const len = Math.hypot(dx, dz) || 1;
-    const nx = (-dz / len) * halfW;
-    const nz = (dx / len) * halfW;
-    const c = sample(px, pz);
-    rawCenter[i] = c;
-    rawCross[i] = Math.max(
-      c,
-      sample(px + nx, pz + nz),
-      sample(px - nx, pz - nz),
-      sample(px + nx * 0.5, pz + nz * 0.5),
-      sample(px - nx * 0.5, pz - nz * 0.5)
-    );
+    rawCenter[i] = sample(xz[i * 2], xz[i * 2 + 1]);
   }
 
   const smooth = new Float32Array(count);
-  const radius = Math.max(1, Math.round(14 / Math.max(1, spec.step)));
+  const radius = Math.max(1, Math.round(10 / Math.max(1, spec.step)));
   for (let i = 0; i < count; i++) {
     let sum = 0;
     let wSum = 0;
@@ -583,16 +588,15 @@ function profileHeights(
   };
 
   gradeLimit(1);
-  // Roads are built on soil that is cut and filled. Keep the deck just above the highest
-  // terrain sample across the carriageway so the 8 m terrain grid cannot poke through it.
+  // Keep the centerline just above the sampled terrain so the surface never dips under it.
+  // Cross-slope conformance happens per ribbon corner in the mesh builder.
   for (let i = 1; i < count - 1; i++) {
-    if (smooth[i] < rawCross[i] + LAND_CLEARANCE_M) {
-      smooth[i] = rawCross[i] + LAND_CLEARANCE_M;
+    if (smooth[i] < rawCenter[i] + LAND_CLEARANCE_M) {
+      smooth[i] = rawCenter[i] + LAND_CLEARANCE_M;
     }
   }
   smooth[0] = fromNode.y;
   smooth[count - 1] = toNode.y;
-  gradeLimit(1.35);
 
   for (let i = 0; i < count; i++) {
     y[i] = smooth[i];
@@ -693,11 +697,10 @@ export function buildRoadNetwork(
   const polylines: Array<{ xz: Float32Array; count: number } | null> = ways.map((w, i) => {
     if (w.kind === 'road') {
       const spec = specs[i] as RoadSpec;
-      const xz = resamplePolyline(w.rawXZ, lite ? Math.max(spec.step, 6) : spec.step, w.cls !== 'steps');
-      return xz;
+      return resamplePolyline(w.rawXZ, lite ? Math.max(spec.step, 6) : spec.step, false);
     }
     const railSpec = getRailSpec(w.cls);
-    return resamplePolyline(w.rawXZ, lite ? Math.max(railSpec.step, 6) : railSpec.step, true);
+    return resamplePolyline(w.rawXZ, lite ? Math.max(railSpec.step, 6) : railSpec.step, false);
   });
 
   const { nodes, startNode, endNode } = clusterEndpoints(polylines);
@@ -753,6 +756,21 @@ export function buildRoadNetwork(
       laneWidth = s.laneWidth;
       width = Math.max(s.width, lanes * laneWidth);
       speedKmh = w.maxspeed ?? s.speedKmh;
+      // OSM width and sidewalk tags override the class guess when they exist.
+      if (w.widthM !== null) {
+        width = Math.max(s.pedestrianOnly ? 1.2 : 2.2, w.widthM);
+        laneWidth = width / Math.max(1, lanes);
+      }
+      const swTag = (w.sidewalkTag ?? '').trim().toLowerCase();
+      if (swTag === 'no' || swTag === 'none') {
+        sidewalk = 0;
+      } else if (
+        (swTag === 'both' || swTag === 'left' || swTag === 'right' || swTag === 'yes') &&
+        s.material === 'asphalt' &&
+        !s.pedestrianOnly
+      ) {
+        sidewalk = Math.max(sidewalk, 1.3);
+      }
     } else {
       const rs = getRailSpec(w.cls);
       classId = RAIL_CLASS_IDS[w.cls] ?? 41;

@@ -36,7 +36,11 @@ const REFERENCE: Array<[string, number, number, number]> = [
 
 async function runAudit(): Promise<void> {
   const t = new TerrainSystem();
-  const dem = JSON.parse(fs.readFileSync('public/data/dem-z14.json', 'utf8')) as {
+  const demPath = fs.existsSync('public/data/dem-lidar.json')
+    ? 'public/data/dem-lidar.json'
+    : 'public/data/dem-z14.json';
+  console.log(`DEM source: ${demPath}`);
+  const dem = JSON.parse(fs.readFileSync(demPath, 'utf8')) as {
     cols: number;
     rows: number;
     heights: number[];

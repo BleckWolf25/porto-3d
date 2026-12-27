@@ -25,6 +25,7 @@ import {
 } from '../geo/polygon2d.ts';
 import {
   ensureCCW2D,
+  ensureCW2D,
   getWorldBoundsXZ,
   lonLatToXZ,
   polygonSignedArea2D,
@@ -249,7 +250,8 @@ function emitSurfacePolygon(
   isForest: boolean,
   treeCoords: Array<{ x: number; y: number; z: number; scale: number; tint: number }>,
   includeUv = false,
-  lite = false
+  lite = false,
+  holesLonLat: Array<Array<[number, number]>> = []
 ): boolean {
   const maxEdge = lite ? 24 : PARK_MAX_EDGE_M;
   const nearRoadMaxEdge = lite ? 12 : PARK_NEAR_ROAD_MAX_EDGE_M;
@@ -265,20 +267,32 @@ function emitSurfacePolygon(
   if (area < 36) return false;
 
   const ccw = ensureCCW2D(pts2D);
+  const holeRings: Point2D[][] = [];
+  for (let h = 0; h < holesLonLat.length; h++) {
+    const holePts: Point2D[] = [];
+    for (const [lon, lat] of holesLonLat[h]) {
+      const xz = lonLatToXZ(lon, lat);
+      holePts.push([xz.x, -xz.z]);
+    }
+    const cleanHole = dedupeAdjacentVertices2D(holePts, 0.15);
+    if (cleanHole.length >= 3) holeRings.push(ensureCW2D(cleanHole));
+  }
   const contour = ccw.map(([x, y]) => new THREE.Vector2(x, y));
+  const holeContours = holeRings.map((ring) => ring.map(([x, y]) => new THREE.Vector2(x, y)));
   let tris: number[][];
   try {
-    tris = THREE.ShapeUtils.triangulateShape(contour, []);
+    tris = THREE.ShapeUtils.triangulateShape(contour, holeContours);
   } catch {
     return false;
   }
+  const flatVerts: Point2D[] = (holeRings.length > 0 ? [ccw, ...holeRings] : [ccw]).flat();
 
   const baseTris: Array<[Point2D, Point2D, Point2D]> = [];
   for (let t = 0; t < tris.length; t++) {
     const [i0, i1, i2] = tris[t];
-    const a = ccw[i0];
-    const b = ccw[i1];
-    const c = ccw[i2];
+    const a = flatVerts[i0];
+    const b = flatVerts[i1];
+    const c = flatVerts[i2];
     if (!a || !b || !c) continue;
     bisectTriangleLongestEdge(a, b, c, maxEdge, baseTris, 0);
   }
@@ -685,7 +699,8 @@ function buildRoadsAndParksBufferData(
         p.isForest,
         treeCoords,
         false,
-        lite
+        lite,
+        p.holes ?? []
       )
     ) {
       parksCount++;

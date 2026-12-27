@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import {
   findSafeInteriorPoint,
+  hasExplicitPitchedRoofTag,
   isConvexCCW,
   isEligibleForPitchedRoof,
   offsetPolygon2D,
@@ -224,12 +225,13 @@ export function emitBuildingRoof(
   roofHeight: number,
   eaveY: number,
   seed: number,
-  style: BuildingStyle
+  style: BuildingStyle,
+  tags: Record<string, string> = {}
 ): void {
   const allowPitched =
     !style.flatRoof &&
     roofHeight > 0.3 &&
-    isEligibleForPitchedRoof(outer, holes2D, area);
+    isEligibleForPitchedRoof(outer, holes2D, area, hasExplicitPitchedRoofTag(tags));
 
   if (allowPitched) {
     const peakY = eaveY + 0.15 + roofHeight;

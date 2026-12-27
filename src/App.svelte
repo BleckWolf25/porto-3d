@@ -44,7 +44,7 @@
   } from './types.ts';
 
   // ---------- STATE
-  let demStatus = $state('Loading Terrarium DEM...');
+  let demStatus = $state('Loading LiDAR elevation...');
   let osmStatus = $state('Queued 24 spatial tiles');
   let progressPct = $state(0);
   let coordsText = $state('41.1399° N, 8.6093° W | 0 m');

@@ -338,32 +338,40 @@ export class RibbonArrays {
     const hR0 = sampleElevation(bx, bz);
     const hL1 = sampleElevation(dxp, dzp);
     const hR1 = sampleElevation(cx, cz);
+    const hC0 = sampleElevation(p0.x, p0.z);
+    const hC1 = sampleElevation(p1.x, p1.z);
 
-    // One deck height per shared profile point. Adjacent segments use the same value, so
-    // they cannot disagree at their joint.
+    // The centerline keeps the shared profile height. Each edge follows the ground cross-slope
+    // from the centerline height, so the ribbon drapes over hills instead of flying level.
     const y0 = p0.y + lift;
     const y1 = p1.y + lift;
+    const edgeY = (base: number, hEdge: number, hCenter: number): number =>
+      Math.max(hEdge + 0.05, base + Math.max(-2.5, Math.min(2.5, hEdge - hCenter)));
+    const yL0 = edgeY(y0, hL0, hC0);
+    const yR0 = edgeY(y0, hR0, hC0);
+    const yL1 = edgeY(y1, hL1, hC1);
+    const yR1 = edgeY(y1, hR1, hC1);
 
     const vLen = len * 0.08;
     const uSpan = halfW * 0.16;
 
-    this.pushTriangleWithNormal(ax, y0, az, bx, y0, bz, cx, y1, cz, 0, 0, uSpan, 0, uSpan, vLen, color, true);
-    this.pushTriangleWithNormal(ax, y0, az, cx, y1, cz, dxp, y1, dzp, 0, 0, uSpan, vLen, 0, vLen, color, true);
+    this.pushTriangleWithNormal(ax, yL0, az, bx, yR0, bz, cx, yR1, cz, 0, 0, uSpan, 0, uSpan, vLen, color, true);
+    this.pushTriangleWithNormal(ax, yL0, az, cx, yR1, cz, dxp, yL1, dzp, 0, 0, uSpan, vLen, 0, vLen, color, true);
 
     if (addSkirts) {
       const skirtColor = color.clone().multiplyScalar(0.84);
-      const dropL0 = Math.min(y0 - 0.12, hL0 - 0.55);
-      const dropL1 = Math.min(y1 - 0.12, hL1 - 0.55);
-      if (y0 - hL0 > 0.7 || y1 - hL1 > 0.7) {
-        this.pushTriangleWithNormal(ax, dropL0, az, dxp, dropL1, dzp, dxp, y1, dzp, 0, 0, vLen, 0, vLen, 1, skirtColor, false);
-        this.pushTriangleWithNormal(ax, dropL0, az, dxp, y1, dzp, ax, y0, az, 0, 0, vLen, 1, 0, 1, skirtColor, false);
+      const dropL0 = Math.min(yL0 - 0.12, hL0 - 0.55);
+      const dropL1 = Math.min(yL1 - 0.12, hL1 - 0.55);
+      if (yL0 - hL0 > 0.7 || yL1 - hL1 > 0.7) {
+        this.pushTriangleWithNormal(ax, dropL0, az, dxp, dropL1, dzp, dxp, yL1, dzp, 0, 0, vLen, 0, vLen, 1, skirtColor, false);
+        this.pushTriangleWithNormal(ax, dropL0, az, dxp, yL1, dzp, ax, yL0, az, 0, 0, vLen, 1, 0, 1, skirtColor, false);
       }
 
-      const dropR0 = Math.min(y0 - 0.12, hR0 - 0.55);
-      const dropR1 = Math.min(y1 - 0.12, hR1 - 0.55);
-      if (y0 - hR0 > 0.7 || y1 - hR1 > 0.7) {
-        this.pushTriangleWithNormal(bx, y0, bz, cx, y1, cz, cx, dropR1, cz, 0, 1, vLen, 1, vLen, 0, skirtColor, false);
-        this.pushTriangleWithNormal(bx, y0, bz, cx, dropR1, cz, bx, dropR0, bz, 0, 1, vLen, 0, 0, 0, skirtColor, false);
+      const dropR0 = Math.min(yR0 - 0.12, hR0 - 0.55);
+      const dropR1 = Math.min(yR1 - 0.12, hR1 - 0.55);
+      if (yR0 - hR0 > 0.7 || yR1 - hR1 > 0.7) {
+        this.pushTriangleWithNormal(bx, yR0, bz, cx, yR1, cz, cx, dropR1, cz, 0, 1, vLen, 1, vLen, 0, skirtColor, false);
+        this.pushTriangleWithNormal(bx, yR0, bz, cx, dropR1, cz, bx, dropR0, bz, 0, 1, vLen, 0, 0, 0, skirtColor, false);
       }
     }
   }
