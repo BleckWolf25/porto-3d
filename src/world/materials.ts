@@ -1,7 +1,7 @@
 /**
  * @file materials.ts
  *
- * @version 2.1.0
+ * @version 2.1.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -14,7 +14,7 @@
  * roads and parks, and preventing unlit black materials.
  *
  * @since 09/12/2026
- * @updated 25/12/2026
+ * @updated 28/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -347,10 +347,12 @@ export function createCityMaterials(): CityMaterials {
     riverWater: new THREE.MeshStandardMaterial({
       color: '#0e2d36',
       normalMap: waterMaps.normalMap,
-      normalScale: new THREE.Vector2(0.26, 0.26),
+      normalScale: new THREE.Vector2(0.22, 0.22),
       roughnessMap: waterMaps.roughnessMap,
-      roughness: 0.9,
-      metalness: 0.02,
+      roughness: 1.0,
+      metalness: 0.0,
+      // Keeps the bright sky environment from turning the river into white glare at low angles.
+      envMapIntensity: 0.55,
     }),
     treeTrunk: new THREE.MeshStandardMaterial({
       color: '#4c3a2b',

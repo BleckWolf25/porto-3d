@@ -1,7 +1,7 @@
 <!--
   @file PortoScene.svelte
 
-  @version 2.8.0
+  @version 2.8.1
   @author BleckWolf25
   @license MIT
 
@@ -16,13 +16,14 @@
   map on a low-rate task.
 
   @since 09/12/2026
-  @updated 26/12/2026
+  @updated 28/12/2026
 -->
 <script lang="ts">
   // ---------- IMPORTS
   import { onMount, tick } from 'svelte';
   import * as THREE from 'three';
   import type { OrbitControls as OrbitControlsImpl } from 'three/addons/controls/OrbitControls.js';
+  import { Sky as SkyShader } from 'three/addons/objects/Sky.js';
   import { T, useTask, useThrelte } from '@threlte/core';
   import { OrbitControls, Sky } from '@threlte/extras';
   import { lonLatToXZ, xzToLonLat } from '../geo/projection.ts';
@@ -126,6 +127,7 @@
   let skyMeshRef: THREE.Object3D | null = null;
   let skyElevationDeg = $state(29);
   let skyAzimuthDeg = $state(232);
+  let environmentTarget: THREE.WebGLRenderTarget | null = null;
   let skyUpdateTimer: ReturnType<typeof setTimeout> | null = null;
   let pointerDown: { id: number; x: number; y: number; touch: boolean } | null = null;
   let waterNormalMap = $state.raw<THREE.Texture | null>(null);
@@ -148,6 +150,34 @@
   // ---------- HELPER FUNCTIONS
   function markShadowsDirty(): void {
     renderer.shadowMap.needsUpdate = true;
+  }
+
+  function updateSkyEnvironment(elevationDeg: number, azimuthDeg: number): void {
+    // PMREM from the sky shader replaces the cube render target. The cube target generated
+    // mipmaps on lazily initialized faces (six WebGL warnings) and could read back white
+    // on drivers that handle that case badly.
+    const envSky = new SkyShader();
+    envSky.scale.setScalar(1000);
+    const u = envSky.material.uniforms;
+    u.turbidity.value = 3.4;
+    u.rayleigh.value = 1.6;
+    u.mieCoefficient.value = 0.003;
+    u.mieDirectionalG.value = 0.82;
+    u.sunPosition.value.setFromSphericalCoords(
+      1,
+      THREE.MathUtils.degToRad(90 - elevationDeg),
+      THREE.MathUtils.degToRad(azimuthDeg)
+    );
+    const envScene = new THREE.Scene();
+    envScene.add(envSky);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const target = pmrem.fromScene(envScene, 0, 0.1, 100);
+    pmrem.dispose();
+    envSky.material.dispose();
+    envSky.geometry.dispose();
+    scene.environment = target.texture;
+    environmentTarget?.dispose();
+    environmentTarget = target;
   }
 
   function findSkyMesh(): THREE.Object3D | null {
@@ -372,6 +402,8 @@
       skyUpdateTimer = null;
       skyElevationDeg = elevation;
       skyAzimuthDeg = azimuth;
+      updateSkyEnvironment(elevation, azimuth);
+      invalidate();
     }, 150);
     return () => {
       if (skyUpdateTimer) clearTimeout(skyUpdateTimer);
@@ -432,7 +464,10 @@
       cam.top = half;
       cam.bottom = -half;
       cam.updateProjectionMatrix();
-      sunLightRef.shadow.normalBias = isolatedLandmarkId ? 0.03 : 0.12;
+      // The full-city shadow frustum is 1200 m wide at 2048 texels (about 0.59 m per
+      // texel). A normal bias near one texel stops sloped terrain from self-shadowing in
+      // dotted rows on drivers where the comparison filter falls back to NEAREST.
+      sunLightRef.shadow.normalBias = isolatedLandmarkId ? 0.06 : 0.5;
       markShadowsDirty();
     }
     invalidate();
@@ -571,6 +606,7 @@
   // ---------- LIFECYCLE
   onMount(() => {
     setPreferredAnisotropy(renderer.capabilities.getMaxAnisotropy());
+    updateSkyEnvironment(skyElevationDeg, skyAzimuthDeg);
     const canvas = renderer.domElement;
     // OrbitControls captures the pointer on the canvas wrapper, so pointerup/pointercancel
     // do not reach the canvas itself. Listen on window to keep landmark picking working.
@@ -677,6 +713,8 @@
       window.removeEventListener('orientationchange', onViewportResize);
       window.visualViewport?.removeEventListener('resize', onViewportResize);
       waterNormalMap = null;
+      environmentTarget?.dispose();
+      environmentTarget = null;
       foundationMeshes = [];
       loaderHandle?.destroy();
       loaderHandle = null;
@@ -694,7 +732,7 @@
   mieCoefficient={0.003}
   mieDirectionalG={0.82}
   scale={24000}
-  setEnvironment={true}
+  setEnvironment={false}
 />
 
 <T.PerspectiveCamera
@@ -734,8 +772,8 @@
   shadow.camera.right={SHADOW_HALF}
   shadow.camera.top={SHADOW_HALF}
   shadow.camera.bottom={-SHADOW_HALF}
-  shadow.bias={-0.0002}
-  shadow.normalBias={0.12}
+  shadow.bias={-0.0003}
+  shadow.normalBias={0.5}
 />
 
 <T.HemisphereLight

@@ -1,7 +1,7 @@
 /**
  * @file deviceProfile.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,10 +13,9 @@
  * capped pixel ratio, no MSAA, no shadow map, and smaller procedural textures.
  *
  * @since 26/12/2026
- * @updated 26/12/2026
+ * @updated 28/12/2026
  */
 // ---------- TYPES
-
 export interface DeviceProfile {
   isMobile: boolean;
   lowPower: boolean;
@@ -108,7 +107,8 @@ export function isWebGLAvailable(): boolean {
       | WebGL2RenderingContext
       | null;
     if (!gl) return false;
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    canvas.width = 0;
+    canvas.height = 0;
     return true;
   } catch {
     return false;

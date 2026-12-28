@@ -1,7 +1,7 @@
 /**
  * @file landmarkTextures.ts
  *
- * @version 1.1.1
+ * @version 1.1.2
  * @author BleckWolf25
  * @license MIT
  *
@@ -14,7 +14,7 @@
  * wave normal and roughness maps.
  *
  * @since 09/12/2026
- * @updated 26/12/2026
+ * @updated 28/12/2026
  */
 // ---------- IMPORTS
 import * as THREE from 'three';
@@ -621,9 +621,10 @@ export function createWaterMaps(): { normalMap: THREE.CanvasTexture; roughnessMa
       nImg.data[idx + 2] = Math.round((inv * 0.5 + 0.5) * 255);
       nImg.data[idx + 3] = 255;
 
-      // Calm troughs are glossier, raised crests slightly rougher and lighter.
+      // Calm troughs are slightly glossier, raised crests rougher and lighter. The whole
+      // range stays high so grazing views of the river do not mirror the bright sky.
       const t = (heights[row + x] - minH) / span;
-      const rough = Math.round((0.55 + t * 0.18) * 255);
+      const rough = Math.round((0.80 + t * 0.15) * 255);
       rImg.data[idx] = rough;
       rImg.data[idx + 1] = rough;
       rImg.data[idx + 2] = rough;
