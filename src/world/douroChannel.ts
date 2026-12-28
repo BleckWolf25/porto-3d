@@ -1,7 +1,7 @@
 /**
  * @file douroChannel.ts
  *
- * @version 1.1.0
+ * @version 1.1.1
  * @author BleckWolf25
  * @license MIT
  *
@@ -13,7 +13,7 @@
  * that cooperate with stitched OSM water polygons during terrain vertex clamping.
  *
  * @since 09/12/2026
- * @updated 09/12/2026
+ * @updated 28/12/2026
  */
 // ---------- IMPORTS
 import { lonLatToXZ, type XZCoord } from '../geo/projection.ts';
@@ -41,7 +41,7 @@ export interface DouroSample {
 // ---------- CONSTANTS
 
 // One full water-wave texture tile covers this many meters on every water surface.
-export const WATER_UV_METERS = 30;
+export const WATER_UV_METERS = 48;
 
 const CENTERLINE_WGS84 = [
   { lon: -8.5450, lat: 41.1450, halfWidth: 165, quayNorth: 0, quaySouth: 0 },
